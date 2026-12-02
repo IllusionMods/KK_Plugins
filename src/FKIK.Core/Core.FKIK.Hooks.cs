@@ -25,6 +25,23 @@ namespace KK_Plugins
                     EnableFKIK(_char);
             }
 
+#if KK || KKS
+            /// <summary>
+            /// Keep the pv copy (cf_pv_hand/cf_pv_leg -> cf_j_hand/cf_j_leg03) as EnableFKIK leaves it.
+            /// LoadAnime sets it to !enableFK && enablePV, which is off with FK on, while a character loaded
+            /// with simultaneous kinematics keeps it on, so changing the animation changed the hands
+            /// (ChaControl leaves cf_j_hand at the animation's own scale) and the feet until the scene was reloaded.
+            /// </summary>
+            [HarmonyPostfix, HarmonyPatch(typeof(OCIChar), nameof(OCIChar.LoadAnime))]
+            private static void LoadAnimePostfix(OCIChar __instance)
+            {
+                if (!__instance.oiCharInfo.enableFK || !__instance.oiCharInfo.enableIK)
+                    return;
+                for (int i = 0; i < 4; i++)
+                    __instance.preparation.pvCopy[i] = __instance.enablePV[i];
+            }
+#endif
+
             /// <summary>
             /// Enable simultaneous kinematics on character load. Pass the FK/IK state to the postfix
             /// </summary>
