@@ -713,6 +713,10 @@ namespace KK_Plugins
 #endif
                 DoHandleUVCorrupions = true;
 
+                // Another plugin may have replaced the mesh in the meantime (e.g. with a different vertex count); only check our own
+                if (dst == null || dst.sharedMesh == null || dst.sharedMesh.vertexCount != uvCopy.Length)
+                    yield break;
+
                 // Check if UVs got corrupted after moving the mesh, most common fail point
                 if (!dst.sharedMesh.uv.SequenceEqualFast(uvCopy))
                 {
