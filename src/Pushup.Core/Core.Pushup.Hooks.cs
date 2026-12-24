@@ -33,21 +33,29 @@ namespace KK_Plugins
             }
 
             /// <summary>
-            /// When the Breast tab of the character maker is set active, disable Pushup because the game will try to set the sliders to the current body values.
+            /// When the Breast or the slider list tab of the character maker is set active, disable Pushup because the game will try to set the sliders to the current body values.
             /// </summary>
-            [HarmonyPrefix, HarmonyPatch(typeof(ChaCustom.CustomBase), nameof(ChaCustom.CustomBase.updateCvsBreast), MethodType.Setter)]
-            private static void UpdateCvsBreastPrefix()
+            [HarmonyPrefix]
+            [HarmonyPatch(typeof(ChaCustom.CustomBase), nameof(ChaCustom.CustomBase.updateCvsBreast), MethodType.Setter)]
+            [HarmonyPatch(typeof(ChaCustom.CustomBase), nameof(ChaCustom.CustomBase.updateCvsBodyShapeAll), MethodType.Setter)]
+            private static void UpdateChestSlidersPrefix()
             {
                 var controller = GetCharaController(MakerAPI.GetCharacterControl());
                 if (controller != null)
+                {
+                    //The sliders could have been changed in the other tab. Update them here so that the game doesn't trigger any slider events
+                    _sliderManager?.ReinitSliders(controller);
                     controller.MapBodyInfoToChaFile(controller.BaseData);
+                }
             }
 
             /// <summary>
             /// Re-enable Pushup
             /// </summary>
-            [HarmonyPostfix, HarmonyPatch(typeof(ChaCustom.CustomBase), nameof(ChaCustom.CustomBase.updateCvsBreast), MethodType.Setter)]
-            private static void UpdateCvsBreastPostfix()
+            [HarmonyPostfix]
+            [HarmonyPatch(typeof(ChaCustom.CustomBase), nameof(ChaCustom.CustomBase.updateCvsBreast), MethodType.Setter)]
+            [HarmonyPatch(typeof(ChaCustom.CustomBase), nameof(ChaCustom.CustomBase.updateCvsBodyShapeAll), MethodType.Setter)]
+            private static void UpdateChestSlidersPostfix()
             {
                 var controller = GetCharaController(MakerAPI.GetCharacterControl());
                 if (controller != null)
