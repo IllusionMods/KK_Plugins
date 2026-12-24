@@ -15,6 +15,10 @@ namespace UILib
         public const bool graphicRaycasterIgnoreReversedGraphics = true;
         public const GraphicRaycaster.BlockingObjects graphicRaycasterBlockingObjects = GraphicRaycaster.BlockingObjects.None;
 
+        // Unity tries different sizes up to this one to find the best fit, and adds characters of every size it tries to the font texture.
+        // If this is much larger than the needed size, the texture will overflow and constantly get rebuilt at high resolutions and UI scales.
+        private const int maxTextSize = 32;
+
         public static Sprite checkMark;
         public static Sprite backgroundSprite;
         public static Sprite standardSprite;
@@ -112,6 +116,13 @@ namespace UILib
             }
         }
 
+        private static void ResizeToFit(Text text)
+        {
+            text.resizeTextForBestFit = true;
+            text.resizeTextMinSize = 2;
+            text.resizeTextMaxSize = maxTextSize;
+        }
+
         public static RectTransform CreateNewUIObject() => CreateNewUIObject(null, "UIObject");
 
         public static RectTransform CreateNewUIObject(string name) => CreateNewUIObject(null, name);
@@ -139,9 +150,7 @@ namespace UILib
             {
                 Text text = texts[i];
                 text.font = defaultFont;
-                text.resizeTextForBestFit = true;
-                text.resizeTextMinSize = 2;
-                text.resizeTextMaxSize = 100;
+                ResizeToFit(text);
                 text.alignment = TextAnchor.MiddleLeft;
                 text.rectTransform.offsetMin = new Vector2(5f, 2f);
                 text.rectTransform.offsetMax = new Vector2(-5f, -2f);
@@ -161,9 +170,7 @@ namespace UILib
 
             Text text = go.GetComponentInChildren<Text>(true);
             text.font = defaultFont;
-            text.resizeTextForBestFit = true;
-            text.resizeTextMinSize = 2;
-            text.resizeTextMaxSize = 100;
+            ResizeToFit(text);
             text.alignment = TextAnchor.MiddleCenter;
             text.rectTransform.SetRect(Vector2.zero, Vector2.one, new Vector2(2f, 2f), new Vector2(-2f, -2f));
             text.text = buttonText;
@@ -189,9 +196,7 @@ namespace UILib
 
             Text text = go.GetComponentInChildren<Text>(true);
             text.font = defaultFont;
-            text.resizeTextForBestFit = true;
-            text.resizeTextMinSize = 2;
-            text.resizeTextMaxSize = 100;
+            ResizeToFit(text);
             text.alignment = TextAnchor.UpperLeft;
             text.text = textText;
             text.color = whiteColor;
@@ -211,9 +216,7 @@ namespace UILib
             else
             {
                 text.font = defaultFont;
-                text.resizeTextForBestFit = true;
-                text.resizeTextMinSize = 2;
-                text.resizeTextMaxSize = 100;
+                ResizeToFit(text);
                 text.alignment = TextAnchor.MiddleCenter;
                 text.rectTransform.SetRect(Vector2.zero, Vector2.one, new Vector2(23f, 1f), new Vector2(-5f, -2f));
                 text.text = label;
@@ -233,9 +236,7 @@ namespace UILib
             {
                 Text text = texts[i];
                 text.font = defaultFont;
-                text.resizeTextForBestFit = true;
-                text.resizeTextMinSize = 2;
-                text.resizeTextMaxSize = 100;
+                ResizeToFit(text);
                 text.alignment = TextAnchor.MiddleLeft;
                 if (text.name.Equals("Label"))
                     text.rectTransform.SetRect(Vector2.zero, Vector2.one, new Vector2(10f, 6f), new Vector2(-25f, -7f));
