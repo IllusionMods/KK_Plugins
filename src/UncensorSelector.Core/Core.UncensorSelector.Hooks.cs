@@ -86,6 +86,22 @@ namespace KK_Plugins
         [HarmonyPrefix, HarmonyPatch(typeof(ChaControl), nameof(ChaControl.LateUpdateForce))]
         private static void LateUpdateForce(ChaControl __instance) => __instance.hideMoz = true;
 
+#if KKS
+        /// <summary>
+        /// KKS turns off breast physics of the male in all H animations, KK doesn't do this. Keep them on if the male has a female body.
+        /// </summary>
+        [HarmonyPrefix, HarmonyPatch(typeof(YureCtrl), nameof(YureCtrl.Proc))]
+        private static bool KeepBreastPhysicsOnFemaleBodies(YureCtrl __instance)
+        {
+            var character = __instance.chaFemale; //Can be male despite the name
+            if (character == null || character.sex != 0)
+                return true;
+
+            var controller = UncensorSelector.GetController(character);
+            return controller == null || controller.BodyData == null || controller.BodyData.Sex == 0;
+        }
+#endif
+
         [HarmonyPrefix, HarmonyPatch(typeof(ChaControl), nameof(ChaControl.CreateBodyTexture))]
         private static void CreateBodyTexturePrefix(ChaControl __instance)
         {
