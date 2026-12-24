@@ -387,8 +387,6 @@ namespace KK_Plugins
             return result;
         }
 
-        private Texture _lastAppliedMask = null;
-
         static Vector2[] braOffset =
 #if KKS
             ChaListDefine.braOffset;
@@ -407,8 +405,6 @@ namespace KK_Plugins
         {
             if (_kind != ChaListDefine.CategoryNo.co_bra) throw new Exception("tried running ApplyChaControlMasksToThis on type " + _kind);
 
-            if (_lastAppliedMask == Owner.texBraAlphaMask) return;
-
             var offsetKind = InfoBase.GetInfoInt(ChaListDefine.KeyType.Coordinate) == 2 ? 1 : 0;
             if (InfoBase.dictInfo.TryGetValue(105, out var b)) offsetKind = b == "1" ? 1 : 0;
 
@@ -421,7 +417,6 @@ namespace KK_Plugins
                     rend0.material.SetTexture(ChaShader._AlphaMask, Owner.texBraAlphaMask);
                     rend0.material.SetTextureOffset(ChaShader._AlphaMask, braOffset[offsetKind]);
                     rend0.material.SetTextureScale(ChaShader._AlphaMask, braTiling[offsetKind]);
-                    _lastAppliedMask = Owner.texBraAlphaMask;
                 }
             }
 
@@ -434,7 +429,6 @@ namespace KK_Plugins
                     rend1.material.SetTexture(ChaShader._AlphaMask, Owner.texBraAlphaMask);
                     rend1.material.SetTextureOffset(ChaShader._AlphaMask, braOffset[offsetKind]);
                     rend1.material.SetTextureScale(ChaShader._AlphaMask, braTiling[offsetKind]);
-                    _lastAppliedMask = Owner.texBraAlphaMask;
                 }
             }
         }
