@@ -752,10 +752,20 @@ namespace KK_Plugins
         {
             public Bool8() : base(Enumerable.Repeat(false, 8)) { }
 
+            // Same as Illusion.Game.Array.Bool8.Any in KKS, which despite its name checks if ALL of the first count values are true
             public bool Any(int count)
             {
-                return this.Take(count).Any(x => x);
+                return this.Take(count).All(x => x);
             }
+        }
+
+        // Only exists in KK with the Darkness expansion. Using it directly would break the plugin in games without it.
+        private static readonly Func<ChaControl, bool> _getHideShortsBot = CreateHideShortsBotGetter();
+        private static Func<ChaControl, bool> CreateHideShortsBotGetter()
+        {
+            var property = typeof(ChaControl).GetProperty(nameof(ChaControl.hideShortsBot));
+            if (property == null) return _ => false;
+            return (Func<ChaControl, bool>)Delegate.CreateDelegate(typeof(Func<ChaControl, bool>), property.GetGetMethod());
         }
 #endif
 
@@ -954,10 +964,11 @@ namespace KK_Plugins
 
             flags[0] = __instance.visibleAll;
 #if KK
-            flags[1] = !(__instance.objClothes[1] && __instance.objClothes[1].activeSelf && __instance.fileStatus.clothesState[1] == 0);
+            var hideShortsBot = _getHideShortsBot(__instance);
 #else
-            flags[1] = !(__instance.hideShortsBot && __instance.objClothes[1] && __instance.objClothes[1].activeSelf && __instance.fileStatus.clothesState[1] == 0);
+            var hideShortsBot = __instance.hideShortsBot;
 #endif
+            flags[1] = !(hideShortsBot && __instance.objClothes[1] && __instance.objClothes[1].activeSelf && __instance.fileStatus.clothesState[1] == 0);
             flags[2] = !__instance.notShorts;
             flags[3] = visibleBody;
             flags[4] = !visibleSimple;
