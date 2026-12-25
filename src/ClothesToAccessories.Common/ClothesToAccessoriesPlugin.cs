@@ -13,6 +13,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Reflection.Emit;
+using System.Runtime.CompilerServices;
 using TMPro;
 using UniRx;
 using UnityEngine;
@@ -752,11 +753,26 @@ namespace KK_Plugins
         {
             public Bool8() : base(Enumerable.Repeat(false, 8)) { }
 
+            // Same as Illusion.Game.Array.Bool8.Any in KKS, which despite its name checks if ALL of the first count values are true
             public bool Any(int count)
             {
-                return this.Take(count).Any(x => x);
+                return this.Take(count).All(x => x);
             }
         }
+
+        // hideShortsBot only exists in KK with the Darkness expansion
+        private static bool GetHideShortsBot(ChaControl chaControl)
+        {
+            return KoikatuAPI.IsDarkness() && GetHideShortsBotDarkness(chaControl);
+        }
+
+        // Has to stay a separate method. Without Darkness, any method that uses the missing property throws as soon as it's called.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+#pragma warning disable KKANAL01
+#pragma warning disable KKANAL03
+        private static bool GetHideShortsBotDarkness(ChaControl chaControl) => chaControl.hideShortsBot;
+#pragma warning restore KKANAL03
+#pragma warning restore KKANAL01
 #endif
 
         internal static Dictionary<ChaControl, byte> LastTopState = new Dictionary<ChaControl, byte>();
@@ -954,10 +970,11 @@ namespace KK_Plugins
 
             flags[0] = __instance.visibleAll;
 #if KK
-            flags[1] = !(__instance.objClothes[1] && __instance.objClothes[1].activeSelf && __instance.fileStatus.clothesState[1] == 0);
+            var hideShortsBot = GetHideShortsBot(__instance);
 #else
-            flags[1] = !(__instance.hideShortsBot && __instance.objClothes[1] && __instance.objClothes[1].activeSelf && __instance.fileStatus.clothesState[1] == 0);
+            var hideShortsBot = __instance.hideShortsBot;
 #endif
+            flags[1] = !(hideShortsBot && __instance.objClothes[1] && __instance.objClothes[1].activeSelf && __instance.fileStatus.clothesState[1] == 0);
             flags[2] = !__instance.notShorts;
             flags[3] = visibleBody;
             flags[4] = !visibleSimple;
