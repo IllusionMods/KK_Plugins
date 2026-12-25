@@ -13,6 +13,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Reflection.Emit;
+using System.Runtime.CompilerServices;
 using TMPro;
 using UniRx;
 using UnityEngine;
@@ -759,14 +760,19 @@ namespace KK_Plugins
             }
         }
 
-        // Only exists in KK with the Darkness expansion. Using it directly would break the plugin in games without it.
-        private static readonly Func<ChaControl, bool> _getHideShortsBot = CreateHideShortsBotGetter();
-        private static Func<ChaControl, bool> CreateHideShortsBotGetter()
+        // hideShortsBot only exists in KK with the Darkness expansion
+        private static bool GetHideShortsBot(ChaControl chaControl)
         {
-            var property = typeof(ChaControl).GetProperty(nameof(ChaControl.hideShortsBot));
-            if (property == null) return _ => false;
-            return (Func<ChaControl, bool>)Delegate.CreateDelegate(typeof(Func<ChaControl, bool>), property.GetGetMethod());
+            return KoikatuAPI.IsDarkness() && GetHideShortsBotDarkness(chaControl);
         }
+
+        // Has to stay a separate method. Without Darkness, any method that uses the missing property throws as soon as it's called.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+#pragma warning disable KKANAL01
+#pragma warning disable KKANAL03
+        private static bool GetHideShortsBotDarkness(ChaControl chaControl) => chaControl.hideShortsBot;
+#pragma warning restore KKANAL03
+#pragma warning restore KKANAL01
 #endif
 
         internal static Dictionary<ChaControl, byte> LastTopState = new Dictionary<ChaControl, byte>();
@@ -964,7 +970,7 @@ namespace KK_Plugins
 
             flags[0] = __instance.visibleAll;
 #if KK
-            var hideShortsBot = _getHideShortsBot(__instance);
+            var hideShortsBot = GetHideShortsBot(__instance);
 #else
             var hideShortsBot = __instance.hideShortsBot;
 #endif
