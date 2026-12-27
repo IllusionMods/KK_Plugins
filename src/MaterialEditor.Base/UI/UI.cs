@@ -683,7 +683,8 @@ namespace MaterialEditorAPI
                 items.Add(shaderRenderQueueItem);
 
                 // Shader property organizer
-                var categories = PropertyOrganizer.PropertyOrganization[XMLShaderProperties.ContainsKey(shaderName) ? shaderName : "default"];
+                var shaderKey = XMLShaderProperties.ContainsKey(shaderName) ? shaderName : "default";
+                var categories = PropertyOrganizer.PropertyOrganization[shaderKey];
 
                 foreach (var category in categories)
                 {
@@ -826,6 +827,7 @@ namespace MaterialEditorAPI
                                 changeValue: value => SetMaterialFloatProperty(data, mat, propertyName, value, go),
                                 resetValue: () => RemoveMaterialFloatProperty(data, mat, propertyName, go),
                                 valueFloatOriginal: valueFloatOriginal,
+                                enumValues: shaderKey == "default" ? null : property.EnumValues,
                                 minValue: property.MinValue,
                                 maxValue: property.MaxValue
                             );
@@ -934,11 +936,13 @@ namespace MaterialEditorAPI
                 Action<float> changeValue,
                 Action resetValue,
                 float valueFloatOriginal,
+                List<KeyValuePair<string, float>> enumValues = null,
                 float? minValue = null,
                 float? maxValue = null)
             {
                 var contentItem = new ItemInfo(ItemInfo.RowItemType.FloatProperty, propertyName)
                 {
+                    EnumValues = enumValues,
                     FloatValue = valueFloat, FloatValueOriginal = valueFloatOriginal, SelectInterpolableButtonFloatOnClick = () => onInteroperableClick()
                 };
                 if (minValue != null)

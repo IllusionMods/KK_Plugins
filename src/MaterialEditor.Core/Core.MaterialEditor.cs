@@ -11,6 +11,7 @@ using MessagePack;
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -841,6 +842,10 @@ namespace KK_Plugins.MaterialEditor
                                 hidden, category
                             );
 
+                            string enums = shaderPropertyElement.GetAttribute("Enums");
+                            if (propertyType == ShaderPropertyType.Float && !enums.IsNullOrEmpty())
+                                shaderPropertyData.EnumValues = ParseEnumValues(enums);
+
                             XMLShaderProperties["default"][propertyName] = shaderPropertyData;
                             XMLShaderProperties[shaderName][propertyName] = shaderPropertyData;
                             if (shader != null && shader.name != shaderName)
@@ -849,6 +854,24 @@ namespace KK_Plugins.MaterialEditor
                     }
                 }
             }
+        }
+
+        private static List<KeyValuePair<string, float>> ParseEnumValues(string enums)
+        {
+            var parts = enums.Split(',');
+            if (parts.Length % 2 != 0) return null;
+
+            var options = new List<KeyValuePair<string, float>>(parts.Length / 2);
+            for (int i = 0; i < parts.Length; i += 2)
+            {
+                string label = parts[i].Trim();
+                if (label.Length == 0 || !float.TryParse(parts[i + 1], NumberStyles.Float, CultureInfo.InvariantCulture, out float value)
+                    || float.IsInfinity(value) || float.IsNaN(value))
+                    return null;
+
+                options.Add(new KeyValuePair<string, float>(label, value));
+            }
+            return options;
         }
 
         private static Shader LoadShader(string shaderName, string assetBundlePath, string assetPath)

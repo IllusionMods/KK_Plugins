@@ -479,6 +479,7 @@ namespace MaterialEditorAPI
             /// Should only be used with float properties. Maximum value displayed on the slider, if applicable.
             /// </summary>
             public float? MaxValue;
+            internal List<KeyValuePair<string, float>> EnumValues;
             /// <summary>
             /// Indicates whether the shader property is hidden.
             /// </summary>

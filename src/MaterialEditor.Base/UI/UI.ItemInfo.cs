@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace MaterialEditorAPI
@@ -80,6 +81,7 @@ namespace MaterialEditorAPI
         public Action<string, Color, Action<Color>> ColorValueOnEdit { get; set; }
         public Action<string, Color> ColorValueSetToPalette { get; set; }
 
+        public List<KeyValuePair<string, float>> EnumValues { get; set; }
         public float FloatValue { get; set; }
         public float FloatValueOriginal { get; set; }
         public float FloatValueSliderMin { get; set; } = 0;
