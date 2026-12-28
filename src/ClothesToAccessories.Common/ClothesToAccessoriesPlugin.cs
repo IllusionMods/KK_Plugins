@@ -1,4 +1,4 @@
-﻿using BepInEx;
+using BepInEx;
 using BepInEx.Logging;
 using ChaCustom;
 using HarmonyLib;
@@ -754,7 +754,7 @@ namespace KK_Plugins
 
             public bool Any(int count)
             {
-                return this.Take(count).Any(x => x);
+                return this.Take(count).All(x => x);
             }
         }
 #endif
