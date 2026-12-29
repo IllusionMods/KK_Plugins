@@ -337,29 +337,33 @@ namespace KK_Plugins.MaterialEditor
 
                 foreach (var property in XMLShaderProperties[XMLShaderProperties.ContainsKey(shaderName) ? shaderName : "default"])
                 {
+                    if (property.Value.Type == ShaderPropertyType.Keyword)
+                    {
+                        SetKeyword(ChaControl.gameObject, materialName, property.Key, tongueMat.IsKeywordEnabled("_" + property.Key));
+                        continue;
+                    }
+
+                    var propertyHandle = MaterialPropertyIdCache.Get(property.Key);
+                    if (!MaterialPropertyAccess.HasProperty(tongueMat, propertyHandle))
+                        continue;
+
                     if (property.Value.Type == ShaderPropertyType.Color)
-                        SetColor(ChaControl.gameObject, materialName, property.Key, tongueMat.GetColor("_" + property.Key));
+                        SetColor(ChaControl.gameObject, materialName, property.Key, MaterialPropertyAccess.GetColor(tongueMat, propertyHandle));
                     else if (property.Value.Type == ShaderPropertyType.Vector)
-                        SetVector(ChaControl.gameObject, materialName, property.Key, tongueMat.GetVector("_" + property.Key));
+                        SetVector(ChaControl.gameObject, materialName, property.Key, MaterialPropertyAccess.GetVector(tongueMat, propertyHandle));
                     else if (property.Value.Type == ShaderPropertyType.Float)
-                        SetFloat(ChaControl.gameObject, materialName, property.Key, tongueMat.GetFloat("_" + property.Key));
+                        SetFloat(ChaControl.gameObject, materialName, property.Key, MaterialPropertyAccess.GetFloat(tongueMat, propertyHandle));
                     else if (property.Value.Type == ShaderPropertyType.Texture)
                     {
-                        var texture = MaterialPropertyAccess.GetTexture(
-                            tongueMat,
-                            MaterialPropertyIdCache.Get(property.Key));
+                        var texture = MaterialPropertyAccess.GetTexture(tongueMat, propertyHandle);
                         SetTexture(ChaControl.gameObject, materialName, property.Key, texture);
                     }
                     else if (property.Value.Type == ShaderPropertyType.Cubemap)
                     {
-                        var cubemap = MaterialPropertyAccess.GetTexture(
-                            tongueMat,
-                            MaterialPropertyIdCache.Get(property.Key)) as Cubemap;
+                        var cubemap = MaterialPropertyAccess.GetTexture(tongueMat, propertyHandle) as Cubemap;
                         if (cubemap != null)
                             SetCubemap(ChaControl.gameObject, materialName, property.Key, cubemap);
                     }
-                    else if (property.Value.Type == ShaderPropertyType.Keyword)
-                        SetKeyword(ChaControl.gameObject, materialName, property.Key, tongueMat.IsKeywordEnabled("_" + property.Key));
                 }
             }
 #endif
