@@ -18,16 +18,23 @@ namespace KK_Plugins.MaterialEditor
 
         public void Close()
         {
+            var studio = Studio;
             try
             {
-                Studio.colorPaletteCtrl.visible = false;
-                Studio.colorMenu.winTitle.text = "Color"; //Set as default name.
+                if (studio != null)
+                {
+                    if (studio.colorPaletteCtrl != null)
+                        studio.colorPaletteCtrl.visible = false;
+                    if (studio.colorMenu != null && studio.colorMenu.winTitle != null)
+                        studio.colorMenu.winTitle.text = "Color"; //Set as default name.
+                }
             }
             finally
             {
                 try
                 {
-                    Studio.colorMenu.updateColorFunc = null;
+                    if (studio != null && studio.colorMenu != null)
+                        studio.colorMenu.updateColorFunc = null;
                 }
                 finally
                 {
@@ -40,30 +47,42 @@ namespace KK_Plugins.MaterialEditor
 
         public bool IsShowing(string title, object data, string materialName)
         {
+            var studio = Studio;
+            if (studio == null || studio.colorMenu == null || studio.colorMenu.winTitle == null || studio.colorPaletteCtrl == null)
+                return false;
+
             return
-                   Studio.colorMenu.winTitle.text == title
-                   && Studio.colorPaletteCtrl.visible == true
+                   studio.colorMenu.winTitle.text == title
+                   && studio.colorPaletteCtrl.visible == true
                    && _slot == DataToSlot(data)
                    && _materialName == materialName;
         }
 
         public void SetColor(Color value)
         {
-            Studio.colorMenu.SetColor(value, UI_ColorInfo.ControlType.PresetsSample);
+            var studio = Studio;
+            if (studio == null || studio.colorMenu == null || studio.colorPaletteCtrl == null)
+                return;
+
+            studio.colorMenu.SetColor(value, UI_ColorInfo.ControlType.PresetsSample);
         }
 
         public void Setup(string title, object data, string materialName, Color color, Action<Color> onChanged, bool useAlpha)
         {
-            if (Studio.colorMenu.updateColorFunc == _onChanged)
-                Studio.colorPaletteCtrl.visible = !Studio.colorPaletteCtrl.visible;
+            var studio = Studio;
+            if (studio == null || studio.colorMenu == null || studio.colorPaletteCtrl == null)
+                return;
+
+            if (studio.colorMenu.updateColorFunc == _onChanged)
+                studio.colorPaletteCtrl.visible = !studio.colorPaletteCtrl.visible;
             else
-                Studio.colorPaletteCtrl.visible = true;
-            if (Studio.colorPaletteCtrl.visible)
+                studio.colorPaletteCtrl.visible = true;
+            if (studio.colorPaletteCtrl.visible)
             {
-                Studio.colorMenu.winTitle.text = title;
-                Studio.colorMenu.updateColorFunc = _onChanged;
-                Studio.colorMenu.updateColorFunc = new UI_ColorInfo.UpdateColor(onChanged);
-                Studio.colorMenu.SetColor(color, UI_ColorInfo.ControlType.PresetsSample);
+                studio.colorMenu.winTitle.text = title;
+                studio.colorMenu.updateColorFunc = _onChanged;
+                studio.colorMenu.updateColorFunc = new UI_ColorInfo.UpdateColor(onChanged);
+                studio.colorMenu.SetColor(color, UI_ColorInfo.ControlType.PresetsSample);
             }
             _slot = DataToSlot(data);
             _materialName = materialName;
@@ -92,17 +111,21 @@ namespace KK_Plugins.MaterialEditor
         {
             try
             {
-                var palette = Studio.colorPalette;
-                try
+                var studio = Studio;
+                var palette = studio != null ? studio.colorPalette : null;
+                if (palette != null)
                 {
-                    palette.Close();
-                }
-                finally
-                {
-                    // Close() hides the CanvasGroup but leaves the reactive
-                    // visible flag set. Reset it so a later Setup(...), which
-                    // sets visible=true, emits the transition and reopens it.
-                    palette.visible = false;
+                    try
+                    {
+                        palette.Close();
+                    }
+                    finally
+                    {
+                        // Close() hides the CanvasGroup but leaves the reactive
+                        // visible flag set. Reset it so a later Setup(...), which
+                        // sets visible=true, emits the transition and reopens it.
+                        palette.visible = false;
+                    }
                 }
             }
             finally
@@ -117,7 +140,12 @@ namespace KK_Plugins.MaterialEditor
 
         public bool IsShowing(string title, object data, string materialName)
         {
-            return Studio.colorPalette.Check(title)
+            var studio = Studio;
+            var palette = studio != null ? studio.colorPalette : null;
+            if (palette == null)
+                return false;
+
+            return palette.Check(title)
                    && _slot == DataToSlot(data)
                    && _materialName == materialName;
         }
@@ -127,12 +155,21 @@ namespace KK_Plugins.MaterialEditor
             if (_title == null || _onChanged == null)
                 return;
 
-            Studio.colorPalette.Setup(_title, value, _onChanged, _useAlpha);
+            var studio = Studio;
+            var palette = studio != null ? studio.colorPalette : null;
+            if (palette == null)
+                return;
+
+            palette.Setup(_title, value, _onChanged, _useAlpha);
         }
 
         public void Setup(string title, object data, string materialName, Color color, Action<Color> onChanged, bool useAlpha)
         {
-            var palette = Studio.colorPalette;
+            var studio = Studio;
+            var palette = studio != null ? studio.colorPalette : null;
+            if (palette == null)
+                return;
+
             if (!palette.isOpen)
             {
                 // The palette's native close button also leaves its reactive
