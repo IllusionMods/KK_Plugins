@@ -34,7 +34,10 @@ namespace KK_Plugins
         {
             //Move the armature outside of the character so these transforms are not found by certain methods that traverse the body hierarchy
             if (ArmatureRoot)
+            {
                 ArmatureRoot.SetParent(null);
+                DontDestroyOnLoad(ArmatureRoot.gameObject);
+            }
             else
                 AccessoryClothes.Logger.LogWarning($"{nameof(ArmatureRoot)} is null for {gameObject.name}");
         }
@@ -57,7 +60,20 @@ namespace KK_Plugins
                 chaControl.aaWeightsBody.AssignedWeightsAndSetBounds(chaAccessory.rendNormal[index].gameObject, "cf_j_root", chaControl.bounds, objRootBone.transform);
 
             //Get rid of this since it's no longer needed
-            if (ArmatureRoot) Destroy(ArmatureRoot.gameObject);
+            if (ArmatureRoot)
+            {
+                Destroy(ArmatureRoot.gameObject);
+                ArmatureRoot = null;
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (ArmatureRoot)
+            {
+                Destroy(ArmatureRoot.gameObject);
+                ArmatureRoot = null;
+            }
         }
     }
 }
