@@ -566,22 +566,13 @@ namespace KK_Plugins
                 if (chc.acsDefColor.Length > 0) cac.defColor04 = chc.acsDefColor[0];
 
                 // Make the accessory move gizmos work
-                // Find the top of the bone tree used by the renderers instead of just using rootBone to avoid scaling and moving any bones directly
-                // In theory there should only ever be 1, but since there can be 2 move gizmos this can handle 2 unique parents as well
-                // This is not needed for clothes since they are glued to the body bones so they can't be moved anyways
-                var positions = chc.rendHair.Concat(chc.rendAccessory).OfType<SkinnedMeshRenderer>().Select(x => x.rootBone).Distinct().Select(tr =>
-                {
-                    var parent = tr.parent;
-                    while (parent && parent != instance.transform)
-                    {
-                        tr = parent;
-                        parent = tr.parent;
-                    }
-                    return tr;
-                }).Distinct().ToArray();
-                if (positions.Length >= 1) positions[0].name = "N_move";
-                if (positions.Length >= 2) positions[1].name = "N_move2";
-                if (positions.Length >= 3) Logger.LogWarning($"More than 2 move transforms found! id={listInfoBase.Id} kind={listInfoBase.Kind} category={listInfoBase.Category} transforms={string.Join(", ", positions.Select(x => x.name).ToArray())}");
+                // Insert a dedicated identity N_move wrapper between ca_slotNN and the hair hierarchy,
+                // matching WhateverTheFuck. Renaming an existing bone tree root to N_move made addMove
+                // mutate the bones directly, and non-skinned hair had no N_move at all so its position
+                // could not be adjusted by the user.
+                // Note: cards saved with the old C2A may have an offset because their addMove was
+                // authored against the old bone-root semantics; this is accepted technical debt.
+                InsertNMoveWrapper(instance);
 
                 _ConvertedAccessoryObjects.RemoveWhere(o => o == null);
                 _ConvertedAccessoryObjects.Add(instance);
@@ -592,6 +583,33 @@ namespace KK_Plugins
                 Logger.LogWarning($"ConvertToChaAccessoryComponent failed for id={listInfoBase.Id} kind={listInfoBase.Kind} category={listInfoBase.Category}");
             else
                 Logger.LogWarning("ConvertToChaAccessoryComponent failed, unknown item kind and its ListInfoComponent is missing");
+        }
+
+        private static void InsertNMoveWrapper(GameObject instance)
+        {
+            var tr = instance.transform;
+            // C2A uses the loaded FBX root directly as ca_slotNN. WhateverTheFuck instead wraps it
+            // in ca_slotNN -> N_move -> p_cf_hair_* (loaded root), and zeroes the loaded root's
+            // localPosition. Reproduce that hierarchy so any author-authored rotation/scale on the
+            // FBX root sits BELOW N_move (addMove) instead of above it, matching WTF exactly.
+            var rootRot = tr.localRotation;
+            var rootScl = tr.localScale;
+            tr.localPosition = Vector3.zero;
+            tr.localRotation = Quaternion.identity;
+            tr.localScale = Vector3.one;
+
+            var nMove = new GameObject("N_move");
+            nMove.transform.SetParent(tr, false);
+
+            var hairRoot = new GameObject("p_cf_hair_root");
+            hairRoot.transform.SetParent(nMove.transform, false);
+            hairRoot.transform.localRotation = rootRot;
+            hairRoot.transform.localScale = rootScl;
+
+            // Keep the original direct children's local transforms unchanged (worldPositionStays:false)
+            // so their world matrix = P * N_move(addMove) * hairRoot(rootRot,rootScl) * child.local.
+            for (var i = tr.childCount - 2; i >= 0; i--)
+                tr.GetChild(i).SetParent(hairRoot.transform, false);
         }
 
         private static bool UpdateAccessoryMoveFromInfoAndReassignBones(ChaControl instance, int slotNo)
