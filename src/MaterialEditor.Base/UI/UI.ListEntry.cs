@@ -1,7 +1,7 @@
 using System;
 using UnityEngine;
 using UnityEngine.UI;
-using static UILib.Extensions;
+using UILib;
 
 namespace MaterialEditorAPI
 {
@@ -107,6 +107,7 @@ namespace MaterialEditorAPI
         public Toggle KeywordToggle;
         public Button KeywordResetButton;
 
+        private Dropdown _enumDropdown;
         private ItemInfo _currentItem;
 
         public ItemInfo CurrentItem
@@ -647,6 +648,17 @@ namespace MaterialEditorAPI
                         SetLabelText(FloatLabel, item.LabelText, item.FloatValue != item.FloatValueOriginal, FloatResetButton, FloatPanel);
                         FloatSlider.onValueChanged.RemoveAllListeners();
                         FloatInputField.onEndEdit.RemoveAllListeners();
+                        FloatResetButton.onClick.RemoveAllListeners();
+                        SelectInterpolableFloatButton.onClick.RemoveAllListeners();
+                        SelectInterpolableFloatButton.onClick.AddListener(() => item.SelectInterpolableButtonFloatOnClick());
+
+                        FloatSlider.gameObject.SetActive(item.EnumValues == null);
+                        FloatInputField.gameObject.SetActive(item.EnumValues == null);
+                        if (item.EnumValues != null)
+                        {
+                            BindEnum(item);
+                            break;
+                        }
 
                         FloatSlider.minValue = item.FloatValueSliderMin;
                         FloatSlider.maxValue = item.FloatValueSliderMax;
@@ -679,7 +691,6 @@ namespace MaterialEditorAPI
                             SetLabelText(FloatLabel, item.LabelText, item.FloatValue != item.FloatValueOriginal, FloatResetButton, FloatPanel);
                         });
 
-                        FloatResetButton.onClick.RemoveAllListeners();
                         FloatResetButton.onClick.AddListener(() =>
                         {
                             item.FloatValue = item.FloatValueOriginal;
@@ -690,8 +701,6 @@ namespace MaterialEditorAPI
                             item.FloatValueOnReset();
                             SetLabelText(FloatLabel, item.LabelText, item.FloatValue != item.FloatValueOriginal, FloatResetButton, FloatPanel);
                         });
-                        SelectInterpolableFloatButton.onClick.RemoveAllListeners();
-                        SelectInterpolableFloatButton.onClick.AddListener(() => item.SelectInterpolableButtonFloatOnClick());
                         break;
                     case ItemInfo.RowItemType.KeywordProperty:
                         ShowKeyword();
@@ -724,6 +733,51 @@ namespace MaterialEditorAPI
                         break;
                 }
             }
+        }
+
+        private void BindEnum(ItemInfo item)
+        {
+            if (_enumDropdown == null)
+            {
+                _enumDropdown = UIUtility.CreateDropdown("EnumDropdown", FloatPanel.transform);
+                _enumDropdown.transform.SetSiblingIndex(FloatResetButton.transform.GetSiblingIndex());
+                _enumDropdown.captionText.transform.SetRect(0f, 0f, 1f, 1f, 5f, 2f, -15f, -2f);
+                var layout = _enumDropdown.gameObject.AddComponent<LayoutElement>();
+                layout.minWidth = layout.preferredWidth = MaterialEditorUI.ContentFullWidth;
+            }
+
+            _enumDropdown.gameObject.SetActive(true);
+            var options = _enumDropdown.options;
+            options.Clear();
+            foreach (var option in item.EnumValues)
+                options.Add(new Dropdown.OptionData(option.Key));
+
+            int index = item.EnumValues.FindIndex(x => x.Value == item.FloatValue);
+            // Keep values missing from the manifest until the user selects an option.
+            if (index < 0)
+            {
+                index = options.Count;
+                options.Add(new Dropdown.OptionData(item.FloatValue.ToString()));
+            }
+            _enumDropdown.Set(index);
+            _enumDropdown.onValueChanged.AddListener(i =>
+            {
+                if (i >= item.EnumValues.Count) return;
+                if (options.Count > item.EnumValues.Count) options.RemoveAt(item.EnumValues.Count);
+                item.FloatValue = item.EnumValues[i].Value;
+                if (item.FloatValue == item.FloatValueOriginal)
+                    item.FloatValueOnReset();
+                else
+                    item.FloatValueOnChange(item.FloatValue);
+
+                SetLabelText(FloatLabel, item.LabelText, item.FloatValue != item.FloatValueOriginal, FloatResetButton, FloatPanel);
+            });
+            FloatResetButton.onClick.AddListener(() =>
+            {
+                item.FloatValue = item.FloatValueOriginal;
+                SetItem(item, true);
+                item.FloatValueOnReset();
+            });
         }
 
         public void SetVisible(bool visible)
@@ -846,6 +900,11 @@ namespace MaterialEditorAPI
         {
             FloatPanel.alpha = visible ? 1 : 0;
             FloatPanel.blocksRaycasts = visible;
+            if (!visible && _enumDropdown != null)
+            {
+                _enumDropdown.onValueChanged.RemoveAllListeners();
+                _enumDropdown.gameObject.SetActive(false);
+            }
         }
         
         private void ShowKeyword(bool visible = true)
