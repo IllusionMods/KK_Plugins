@@ -1,4 +1,4 @@
-﻿using KKAPI.Maker;
+using KKAPI.Maker;
 using KKAPI.Maker.UI;
 using System.Collections.Generic;
 using System.Linq;
@@ -284,26 +284,20 @@ namespace KK_Plugins.DynamicBoneEditor
             {
                 if (db == null || db.m_Root == null)
                     continue;
-                if (BelongsToAccessory(db.transform, accessory.transform, selfAcc))
+                if (BelongsToAccessory(db.transform, selfAcc))
                     result.Add(db);
             }
             return result;
         }
 
-        private static bool BelongsToAccessory(Transform t, Transform accessoryRoot, Component selfAcc)
+        private static bool BelongsToAccessory(Transform t, ChaAccessoryComponent selfAcc)
         {
             if (selfAcc == null)
                 return true;
-            for (int i = 0; i < 64 && t != null; i++)
-            {
-                if (ReferenceEquals(t, accessoryRoot))
-                    return true;
-                var acc = t.GetComponent<ChaAccessoryComponent>();
-                if (acc != null && !ReferenceEquals(acc, selfAcc))
-                    return false;
-                t = t.parent;
-            }
-            return false;
+            // GetComponentInParent<T>(bool) is not available in Unity 5.6 (KK), but
+            // GetComponentsInParent<T>(true) is and returns the closest component first.
+            var accs = t.GetComponentsInParent<ChaAccessoryComponent>(true);
+            return accs.Length > 0 && ReferenceEquals(accs[0], selfAcc);
         }
     }
 }
