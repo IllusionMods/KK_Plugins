@@ -1,7 +1,5 @@
 using System;
-using System.Collections;
 using System.Collections.Generic;
-using System.Reflection;
 using UnityEngine;
 
 namespace KK_Plugins.DynamicBoneEditor
@@ -14,18 +12,22 @@ namespace KK_Plugins.DynamicBoneEditor
     /// </summary>
     internal static class ParticleChainIntegrity
     {
-        private const BindingFlags F = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
-
         public static void Prune(DynamicBone db)
         {
             if (db == null) return;
-            try { PruneForeignParticles(db); }
-            catch (Exception) { }
+            try
+            {
+                PruneForeignParticles(db);
+            }
+            catch (Exception ex)
+            {
+                Plugin.Logger?.LogWarning("Failed to prune foreign dynamic bone particles: " + ex);
+            }
         }
 
         private static bool IsDescendantOrSelf(Transform t, Transform root)
         {
-            for (int i = 0; i < 64 && t != null; i++)
+            while (t != null)
             {
                 if (ReferenceEquals(t, root)) return true;
                 t = t.parent;
@@ -33,65 +35,53 @@ namespace KK_Plugins.DynamicBoneEditor
             return false;
         }
 
-        private static Component FindAcc(Transform t)
+        private static ChaAccessoryComponent FindAcc(Transform t)
         {
-            for (int i = 0; i < 64 && t != null; i++)
-            {
-                var acc = t.GetComponent<ChaAccessoryComponent>();
-                if (acc != null) return acc;
-                t = t.parent;
-            }
-            return null;
+            // GetComponentInParent<T>(bool) is not available in Unity 5.6 (KK), but
+            // GetComponentsInParent<T>(true) is and returns the closest component first.
+            var accs = t.GetComponentsInParent<ChaAccessoryComponent>(true);
+            return accs.Length > 0 ? accs[0] : null;
         }
 
         private static bool PruneForeignParticles(DynamicBone db)
         {
-            Type dbType = db.GetType();
-            Type particleType = dbType.GetNestedType("Particle", F);
-            if (particleType == null) return false;
-            FieldInfo pf = dbType.GetField("m_Particles", F);
-            FieldInfo rf = dbType.GetField("m_Root", F) ?? dbType.GetField("Root", F);
-            FieldInfo tf = particleType.GetField("m_Transform", F);
-            FieldInfo pif = particleType.GetField("m_ParentIndex", F);
-            if (pf == null || rf == null || tf == null || pif == null) return false;
-
-            IList parts = pf.GetValue(db) as IList;
-            Transform root = rf.GetValue(db) as Transform;
+            var parts = db.m_Particles;
+            Transform root = db.m_Root;
             if (parts == null || root == null || parts.Count < 2) return false;
 
-            Component selfAcc = FindAcc(db.transform);
+            var selfAcc = FindAcc(db.transform);
             int n = parts.Count;
             bool[] drop = new bool[n];
             int dropCount = 0;
             for (int i = 0; i < n; i++)
             {
-                object p = parts[i];
+                var p = parts[i];
                 if (p == null) continue;
-                Transform tr = tf.GetValue(p) as Transform;
+                Transform tr = p.m_Transform;
                 if (tr == null || !IsDescendantOrSelf(tr, root)) { drop[i] = true; dropCount++; continue; }
                 if (selfAcc != null)
                 {
-                    Component owner = FindAcc(tr);
+                    var owner = FindAcc(tr);
                     if (owner != null && !ReferenceEquals(owner, selfAcc)) { drop[i] = true; dropCount++; }
                 }
             }
             if (dropCount == 0 || dropCount >= n) return false;
 
             int[] map = new int[n];
-            var kept = new List<object>(n - dropCount);
+            var kept = new List<DynamicBone.Particle>(n - dropCount);
             for (int i = 0; i < n; i++)
             {
                 if (drop[i]) { map[i] = -1; continue; }
                 map[i] = kept.Count;
                 kept.Add(parts[i]);
             }
-            for (int k = 0; k < kept.Count; k++)
+            foreach (var p in kept)
             {
-                int old = (int)pif.GetValue(kept[k]);
-                pif.SetValue(kept[k], old >= 0 && old < n ? map[old] : -1);
+                int old = p.m_ParentIndex;
+                p.m_ParentIndex = old >= 0 && old < n ? map[old] : -1;
             }
             parts.Clear();
-            for (int k = 0; k < kept.Count; k++) parts.Add(kept[k]);
+            parts.AddRange(kept);
             return true;
         }
     }
