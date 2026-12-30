@@ -41,23 +41,39 @@ namespace KK_Plugins
 
         private void Start()
         {
-            ChaAccessoryComponent chaAccessory = gameObject.GetComponent<ChaAccessoryComponent>();
-            var chaControl = gameObject.GetComponentInParent<ChaControl>();
+            try
+            {
+                ChaAccessoryComponent chaAccessory = gameObject.GetComponent<ChaAccessoryComponent>();
+                var chaControl = gameObject.GetComponentInParent<ChaControl>();
+                if (chaAccessory == null || chaControl == null || chaControl.aaWeightsBody == null)
+                    return;
 
 #if KK
-            // KK darnkess has different enum values for the same names than games without it, so it needs to be obtained dynamically
-            var rootBoneKey = (ChaReference.RefObjKey)System.Enum.Parse(typeof(ChaReference.RefObjKey), "A_ROOTBONE");
+                // KK darnkess has different enum values for the same names than games without it, so it needs to be obtained dynamically
+                var rootBoneKey = (ChaReference.RefObjKey)System.Enum.Parse(typeof(ChaReference.RefObjKey), "A_ROOTBONE");
 #else
-            var rootBoneKey = ChaReference.RefObjKey.A_ROOTBONE;
+                var rootBoneKey = ChaReference.RefObjKey.A_ROOTBONE;
 #endif
-            var objRootBone = chaControl.GetReferenceInfo(rootBoneKey);
+                var objRootBone = chaControl.GetReferenceInfo(rootBoneKey);
+                if (objRootBone == null)
+                    return;
 
-            //AssignedWeightsAndSetBounds replaces the bones of an object with the body bones
-            for (var index = 0; index < chaAccessory.rendNormal.Length; index++)
-                chaControl.aaWeightsBody.AssignedWeightsAndSetBounds(chaAccessory.rendNormal[index].gameObject, "cf_j_root", chaControl.bounds, objRootBone.transform);
-
-            //Get rid of this since it's no longer needed
-            if (ArmatureRoot) Destroy(ArmatureRoot.gameObject);
+                //AssignedWeightsAndSetBounds replaces the bones of an object with the body bones
+                if (chaAccessory.rendNormal != null)
+                {
+                    for (var index = 0; index < chaAccessory.rendNormal.Length; index++)
+                    {
+                        var rend = chaAccessory.rendNormal[index];
+                        if (rend != null)
+                            chaControl.aaWeightsBody.AssignedWeightsAndSetBounds(rend.gameObject, "cf_j_root", chaControl.bounds, objRootBone.transform);
+                    }
+                }
+            }
+            finally
+            {
+                //Get rid of this since it's no longer needed
+                if (ArmatureRoot) Destroy(ArmatureRoot.gameObject);
+            }
         }
     }
 }
