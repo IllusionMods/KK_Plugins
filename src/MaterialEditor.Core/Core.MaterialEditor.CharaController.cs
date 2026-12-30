@@ -1027,14 +1027,22 @@ namespace KK_Plugins.MaterialEditor
 
                 foreach (var property in XMLShaderProperties[XMLShaderProperties.ContainsKey(shaderName) ? shaderName : "default"])
                 {
+                    string propertyName = "_" + property.Key;
+                    if (property.Value.Type == ShaderPropertyType.Keyword)
+                    {
+                        SetKeyword(ChaControl.gameObject, materialName, property.Key, tongueMat.IsKeywordEnabled(propertyName));
+                        continue;
+                    }
+
+                    if (!tongueMat.HasProperty(propertyName))
+                        continue;
+
                     if (property.Value.Type == ShaderPropertyType.Color)
-                        SetColor(ChaControl.gameObject, materialName, property.Key, tongueMat.GetColor("_" + property.Key));
+                        SetColor(ChaControl.gameObject, materialName, property.Key, tongueMat.GetColor(propertyName));
                     else if (property.Value.Type == ShaderPropertyType.Float)
-                        SetFloat(ChaControl.gameObject, materialName, property.Key, tongueMat.GetFloat("_" + property.Key));
+                        SetFloat(ChaControl.gameObject, materialName, property.Key, tongueMat.GetFloat(propertyName));
                     else if (property.Value.Type == ShaderPropertyType.Texture)
-                        SetTexture(ChaControl.gameObject, materialName, property.Key, tongueMat.GetTexture("_" + property.Key));
-                    else if (property.Value.Type == ShaderPropertyType.Keyword)
-                        SetKeyword(ChaControl.gameObject, materialName, property.Key, tongueMat.IsKeywordEnabled("_" + property.Key));
+                        SetTexture(ChaControl.gameObject, materialName, property.Key, tongueMat.GetTexture(propertyName));
                 }
             }
 #endif
