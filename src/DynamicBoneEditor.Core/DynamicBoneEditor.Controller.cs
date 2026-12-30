@@ -201,7 +201,7 @@ namespace KK_Plugins.DynamicBoneEditor
                     var accessory = ChaControl.GetAccessoryObject(dbData.Slot);
                     if (accessory != null)
                     {
-                        var dynamicBones = accessory.GetComponentsInChildren<DynamicBone>();
+                        var dynamicBones = UI.GetAccessoryDynamicBones(accessory);
                         foreach (var dynamicBone in dynamicBones)
                         {
                             if (dynamicBone.m_Root != null && dynamicBone.m_Root.name == dbData.BoneName)

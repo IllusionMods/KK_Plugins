@@ -1,5 +1,6 @@
-﻿using KKAPI.Maker;
+using KKAPI.Maker;
 using KKAPI.Maker.UI;
+using System.Collections.Generic;
 using System.Linq;
 using UILib;
 using UnityEngine;
@@ -178,7 +179,7 @@ namespace KK_Plugins.DynamicBoneEditor
             }
             else
             {
-                var dynamicBones = accessory.GetComponentsInChildren<DynamicBone>().Where(x => x.m_Root != null).ToList();
+                var dynamicBones = GetAccessoryDynamicBones(accessory);
 
                 if (dynamicBones.Count == 0)
                 {
@@ -258,12 +259,59 @@ namespace KK_Plugins.DynamicBoneEditor
             }
             else
             {
-                var dynamicBones = accessory.GetComponentsInChildren<DynamicBone>().Where(x => x.m_Root != null);
-                if (dynamicBones.Count() == 0)
+                var dynamicBones = GetAccessoryDynamicBones(accessory);
+                if (dynamicBones.Count == 0)
                     DynamicBoneEditorButton.Visible.OnNext(false);
                 else
                     DynamicBoneEditorButton.Visible.OnNext(true);
             }
+        }
+
+        /// <summary>
+        /// Returns only the DynamicBones that actually belong to this accessory.
+        /// Accessory-parenting plugins (A12 / AAAPK) reparent child accessory objects under
+        /// a parent accessory's bone hierarchy, so GetComponentsInChildren on the parent also
+        /// returns DynamicBones owned by those bound child accessories.
+        /// </summary>
+        internal static List<DynamicBone> GetAccessoryDynamicBones(GameObject accessory)
+        {
+            var result = new List<DynamicBone>();
+            if (accessory == null)
+                return result;
+
+            var selfAcc = FindAccessoryComponent(accessory);
+            foreach (var db in accessory.GetComponentsInChildren<DynamicBone>())
+            {
+                if (db == null || db.m_Root == null)
+                    continue;
+                if (BelongsToAccessory(db.transform, selfAcc))
+                    result.Add(db);
+            }
+            return result;
+        }
+
+        // ChaAccessoryComponent exists only in Koikatu, while this shared core is
+        // compiled for all games, so match by component name at runtime.
+        private static Component FindAccessoryComponent(GameObject accessory)
+        {
+            var comps = accessory.GetComponents<Component>();
+            for (int i = 0; i < comps.Length; i++)
+                if (comps[i] != null && comps[i].GetType().Name == "ChaAccessoryComponent")
+                    return comps[i];
+            return null;
+        }
+
+        private static bool BelongsToAccessory(Transform t, Component selfAcc)
+        {
+            if (selfAcc == null)
+                return true;
+            // GetComponentInParent<T>(bool) is not available in Unity 5.6 (KK), but
+            // GetComponentsInParent<T>(true) is and returns the closest component first.
+            var comps = t.GetComponentsInParent<Component>(true);
+            for (int i = 0; i < comps.Length; i++)
+                if (comps[i] != null && comps[i].GetType().Name == "ChaAccessoryComponent")
+                    return ReferenceEquals(comps[i], selfAcc);
+            return false;
         }
     }
 }
