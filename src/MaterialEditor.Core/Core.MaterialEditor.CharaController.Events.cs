@@ -190,6 +190,16 @@ namespace KK_Plugins.MaterialEditor
             ReleaseUiForCharacterContentsReplacement();
         }
 
+        internal void PartialClothesReloadCompletedEvent()
+        {
+            if (CoordinateChanging || CharacterLoading)
+                return;
+            if (ChaControl == null || ChaControl.gameObject == null || !ChaControl.gameObject.activeInHierarchy)
+                return;
+
+            ChaControl.StartCoroutine(LoadData(true, true, false, false));
+        }
+
         internal void ClothingCopiedEvent(int copySource, int copyDestination, List<int> copySlots)
         {
             for (var i = 0; i < copySlots.Count; i++)

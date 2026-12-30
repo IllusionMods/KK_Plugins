@@ -572,6 +572,57 @@ namespace KK_Plugins.MaterialEditor
             if (controller != null)
                 controller.CoordinateChangedEvent();
         }
+
+        [HarmonyPostfix, HarmonyPatch(typeof(ChaControl), nameof(ChaControl.ReloadAsync), typeof(bool), typeof(bool), typeof(bool), typeof(bool), typeof(bool))]
+        private static void ReloadAsyncPostfix(
+            ChaControl __instance,
+            bool noChangeClothes,
+            bool noChangeHead,
+            bool noChangeHair,
+            bool noChangeBody,
+            ref IEnumerator __result)
+        {
+            if (__result == null || !ShouldReloadClothesAndAccessories(noChangeClothes, noChangeHead, noChangeHair, noChangeBody))
+                return;
+
+            var original = __result;
+            __result = original.AppendCo(() => OnPartialClothesReloadCompleted(__instance));
+        }
+
+#if KKS
+        [HarmonyPostfix, HarmonyPatch(typeof(ChaControl), nameof(ChaControl.ReloadNoAsync), typeof(bool), typeof(bool), typeof(bool), typeof(bool))]
+        private static void ReloadNoAsyncPostfix(
+            ChaControl __instance,
+            bool noChangeClothes,
+            bool noChangeHead,
+            bool noChangeHair,
+            bool noChangeBody)
+        {
+            if (!ShouldReloadClothesAndAccessories(noChangeClothes, noChangeHead, noChangeHair, noChangeBody))
+                return;
+
+            OnPartialClothesReloadCompleted(__instance);
+        }
+#endif
+
+        private static bool ShouldReloadClothesAndAccessories(
+            bool noChangeClothes,
+            bool noChangeHead,
+            bool noChangeHair,
+            bool noChangeBody)
+        {
+            return !noChangeClothes && (noChangeHead || noChangeHair || noChangeBody);
+        }
+
+        private static void OnPartialClothesReloadCompleted(ChaControl chaControl)
+        {
+            if (chaControl == null)
+                return;
+
+            var controller = MaterialEditorPlugin.GetCharaController(chaControl);
+            if (controller != null)
+                controller.PartialClothesReloadCompletedEvent();
+        }
 #endif
 
 #if KK || KKS
