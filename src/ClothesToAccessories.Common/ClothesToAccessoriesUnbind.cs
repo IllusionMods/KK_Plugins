@@ -1,13 +1,13 @@
-﻿// ClothesToAccessories 本体内置：按槽位"解除 ClothesToAccessories 绑定"勾选框。
+﻿// Per-accessory "Unbind ClothesToAccessories" toggle built into ClothesToAccessories.
 //
-// 本体只负责纯机制：UI 勾选框、饰品槽扩展数据读写、SetActiveControls 按槽过滤。
-// 数据存在服装饰品槽上（ChaFileCoordinate.accessory.parts[slot] 的扩展数据，
-// ID = ClothesToAccessoriesPlugin.GUID，version = 1，"unbind" = MessagePack(bool)）：
-//   - 保存/读取服装卡与角色卡自动带上；
-//   - 复制饰品到其他服装 / 同服装转移槽位时游戏直接赋值 PartsInfo 引用，数据天然跟随；
-//   - 每套服装、每个槽位完全独立，无会话覆盖表。
+// This plugin only provides the mechanism: the Maker toggle, extended-data I/O on
+// accessory slots, and per-slot filtering in SetActiveControls.
+// The setting lives on ChaFileCoordinate.accessory.parts[slot] as extended data
+//   - Saved/loaded automatically with character and coordinate cards;
+//   - Follows accessory copy/transfer because the game assigns PartsInfo references;
+//   - Fully independent for every coordinate and slot, no session-wide override table.
 //
-// 从旧 WTF / AccStateSyncCompat 状态推导初始勾选值的迁移逻辑位于 AI_CTAUnbind。
+// Deriving the initial toggle state from legacy WTF / AccStateSyncCompat data is in a separate migration plugin.
 
 using BepInEx;
 using BepInEx.Logging;
@@ -49,7 +49,7 @@ namespace KK_Plugins
             public HashSet<int> Unbound;
             public float Time;
         }
-        // 短 TTL：AI_CTAUnbind 等迁移插件写入饰品槽扩展数据后无需耦合即可生效
+        // Short TTL so a migration plugin writing PartsInfo extended data takes effect without coupling
         private static readonly Dictionary<ChaControl, CacheEntry> _cache =
             new Dictionary<ChaControl, CacheEntry>();
         private static readonly Dictionary<object, int> _adapterSlots = new Dictionary<object, int>();
@@ -68,7 +68,7 @@ namespace KK_Plugins
             }
             catch (Exception ex) { _logger.LogWarning("[CTA Unbind] ChaInfo.cusAcsCmp not found: " + ex.Message); }
 
-            // 换服装后刷新勾选框显隐与值
+            // Refresh toggle visibility and value after changing coordinates
             try
             {
                 MethodInfo coc = typeof(ChaControl).GetMethod("ChangeCoordinateType", AccessTools.all,
@@ -78,7 +78,7 @@ namespace KK_Plugins
             }
             catch (Exception ex) { _logger.LogWarning("[CTA Unbind] ChangeCoordinateType patch failed: " + ex.Message); }
 
-            // KKAPI 操作完配件窗口控件之后刷新勾选框显隐
+            // Refresh toggle visibility after KKAPI updates the accessory window controls
             try
             {
                 Type mic = AccessTools.TypeByName("KKAPI.Maker.MakerInterfaceCreator");
@@ -109,7 +109,7 @@ namespace KK_Plugins
             {
                 if (_toggle != null) return;
                 if (_plugin == null) return;
-                _toggle = new MakerToggle(new MakerCategory(null, null), "解除 ClothesToAccessories 绑定", false, _plugin);
+                _toggle = new MakerToggle(new MakerCategory(null, null), "Unbind ClothesToAccessories", false, _plugin);
                 MakerAPI.AddAccessoryWindowControl<MakerToggle>(_toggle, true);
                 ObservableExtensions.Subscribe<bool>(_toggle.ValueChanged, new Action<bool>(OnToggleChanged));
                 _logger.LogInfo("[CTA Unbind] Maker UI registered");
@@ -131,16 +131,16 @@ namespace KK_Plugins
             _adapterSlots.Clear();
         }
 
-        /// <summary>读角色卡 / 读服装卡后唯一刷新点：KKAPI 在所有控制器事件后统一重载饰品界面控件。</summary>
+        /// <summary>Single refresh point after loading a character/coordinate card: KKAPI reloads accessory window controls after all controller events.</summary>
         private static void OnReloadCustomInterface(object sender, EventArgs e)
         {
             if (!MakerAPI.InsideAndLoaded) return;
             Invalidate(null);
             SyncToggle("interface reloaded");
-            _deferredSync = 2;   // KKAPI: 重载后自定义控件可能下一帧才就绪
+            _deferredSync = 2;   // KKAPI: custom controls may only be ready on the next frame after a reload
         }
 
-        /// <summary>延迟帧同步 + 兜底校正：覆盖控件重建时序与迁移写入的同帧竞争。</summary>
+        /// <summary>Deferred frame sync and fallback correction for control-rebuild timing and same-frame migration writes.</summary>
         internal static void Tick()
         {
             if (!_makerLoaded || !MakerAPI.InsideAndLoaded) return;
@@ -159,7 +159,7 @@ namespace KK_Plugins
             SyncValueIfChanged("state corrected");
         }
 
-        /// <summary>仅当显示值与饰品槽数据不一致时刷新，避免高频可见性事件刷屏。</summary>
+        /// <summary>Refresh only when the displayed value differs from the slot data to avoid log spam on frequent visibility events.</summary>
         private static void SyncValueIfChanged(string reason)
         {
             if (_toggle == null || !_toggle.Exists) return;
@@ -256,7 +256,7 @@ namespace KK_Plugins
                            ": unbind = " + value + " (saved on accessory)");
         }
 
-        // ------------------------------------------------------ 按槽判定（供 SetActiveControls 调用）
+        // ------------------------------------------------------ Per-slot check (called by SetActiveControls)
 
         internal static bool IsAdapterUnbound(ClothesToAccessoriesAdapter adapter)
         {
@@ -359,7 +359,7 @@ namespace KK_Plugins
             catch (Exception) { }
         }
 
-        // ------------------------------------------------------ 饰品槽扩展数据
+        // ------------------------------------------------------ Accessory slot extended data
 
         private static ChaFileCoordinate GetCoordinate(ChaControl cha, int coord)
         {
