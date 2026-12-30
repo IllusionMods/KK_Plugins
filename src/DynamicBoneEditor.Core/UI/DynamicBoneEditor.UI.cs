@@ -279,7 +279,7 @@ namespace KK_Plugins.DynamicBoneEditor
             if (accessory == null)
                 return result;
 
-            var selfAcc = accessory.GetComponent<ChaAccessoryComponent>();
+            var selfAcc = FindAccessoryComponent(accessory);
             foreach (var db in accessory.GetComponentsInChildren<DynamicBone>())
             {
                 if (db == null || db.m_Root == null)
@@ -290,14 +290,28 @@ namespace KK_Plugins.DynamicBoneEditor
             return result;
         }
 
-        private static bool BelongsToAccessory(Transform t, ChaAccessoryComponent selfAcc)
+        // ChaAccessoryComponent exists only in Koikatu, while this shared core is
+        // compiled for all games, so match by component name at runtime.
+        private static Component FindAccessoryComponent(GameObject accessory)
+        {
+            var comps = accessory.GetComponents<Component>();
+            for (int i = 0; i < comps.Length; i++)
+                if (comps[i] != null && comps[i].GetType().Name == "ChaAccessoryComponent")
+                    return comps[i];
+            return null;
+        }
+
+        private static bool BelongsToAccessory(Transform t, Component selfAcc)
         {
             if (selfAcc == null)
                 return true;
             // GetComponentInParent<T>(bool) is not available in Unity 5.6 (KK), but
             // GetComponentsInParent<T>(true) is and returns the closest component first.
-            var accs = t.GetComponentsInParent<ChaAccessoryComponent>(true);
-            return accs.Length > 0 && ReferenceEquals(accs[0], selfAcc);
+            var comps = t.GetComponentsInParent<Component>(true);
+            for (int i = 0; i < comps.Length; i++)
+                if (comps[i] != null && comps[i].GetType().Name == "ChaAccessoryComponent")
+                    return ReferenceEquals(comps[i], selfAcc);
+            return false;
         }
     }
 }
