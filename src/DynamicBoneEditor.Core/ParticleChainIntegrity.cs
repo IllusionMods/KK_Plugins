@@ -35,12 +35,18 @@ namespace KK_Plugins.DynamicBoneEditor
             return false;
         }
 
-        private static ChaAccessoryComponent FindAcc(Transform t)
+        private static Component FindAcc(Transform t)
         {
+            if (t == null) return null;
+            // ChaAccessoryComponent exists only in Koikatu, while this shared core is
+            // compiled for all games, so match by component name at runtime.
             // GetComponentInParent<T>(bool) is not available in Unity 5.6 (KK), but
             // GetComponentsInParent<T>(true) is and returns the closest component first.
-            var accs = t.GetComponentsInParent<ChaAccessoryComponent>(true);
-            return accs.Length > 0 ? accs[0] : null;
+            var comps = t.GetComponentsInParent<Component>(true);
+            for (int i = 0; i < comps.Length; i++)
+                if (comps[i] != null && comps[i].GetType().Name == "ChaAccessoryComponent")
+                    return comps[i];
+            return null;
         }
 
         private static bool PruneForeignParticles(DynamicBone db)
