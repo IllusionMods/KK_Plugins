@@ -38,6 +38,7 @@ namespace KK_Plugins.DynamicBoneEditor
                         continue;
                     dynamicBone.GetType().GetMethod("SetupParticles", AccessTools.all).Invoke(dynamicBone, null);
                     dynamicBone.GetType().GetMethod("InitTransforms", AccessTools.all).Invoke(dynamicBone, null);
+                    ParticleChainIntegrity.Prune(dynamicBone);
                 }
                 DBsToUpdate.Clear();
             }

@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <PropertyGroup>
     <MSBuildAllProjects Condition="'$(MSBuildVersion)' == '' Or '$(MSBuildVersion)' &lt; '16.0'">$(MSBuildAllProjects);$(MSBuildThisFileFullPath)</MSBuildAllProjects>
@@ -14,6 +14,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)DynamicBoneEditor.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)DynamicBoneEditor.Data.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)DynamicBoneEditor.Hooks.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)ParticleChainIntegrity.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)UI\DynamicBoneEditor.SliderSet.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)UI\DynamicBoneEditor.ToggleSet.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)UI\DynamicBoneEditor.UI.cs" />
