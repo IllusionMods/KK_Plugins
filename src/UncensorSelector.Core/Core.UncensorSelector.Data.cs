@@ -79,12 +79,19 @@ namespace KK_Plugins
                     }
                 }
 
-                XElement mm_base = bodyXMLData.Element("oo_base");
+                XElement mm_base = bodyXMLData.Element("mm_base");
                 if (mm_base != null)
                 {
-                    MMBase = mm_base.Element("mm_base")?.Value;
+                    MMBase = mm_base.Element("file")?.Value;
                     BodyMaterial = mm_base.Element("material")?.Value;
                     BodyMaterialCreate = mm_base.Element("materialCreate")?.Value;
+                }
+                else if (oo_base != null)
+                {
+                    //Old versions only read these values from inside of oo_base, keep supporting it for existing mods
+                    MMBase = oo_base.Element("mm_base")?.Value;
+                    BodyMaterial = oo_base.Element("material")?.Value;
+                    BodyMaterialCreate = oo_base.Element("materialCreate")?.Value;
                 }
 
                 //These things can be null if the XML doesn't exist or empty strings if it does exist but is left blank
