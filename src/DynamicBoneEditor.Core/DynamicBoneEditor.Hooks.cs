@@ -23,6 +23,16 @@ namespace KK_Plugins.DynamicBoneEditor
         {
             UI.ToggleButtonVisibility();
         }
+
+        // ChaControl.Reload recreates the accessory DynamicBone components; notify the
+        // controller so saved DBE parameters are re-applied to the new instances.
+        [HarmonyPostfix, HarmonyPatch(typeof(ChaControl), nameof(ChaControl.Reload))]
+        private static void ReloadPostfix(ChaControl __instance)
+        {
+            var controller = Plugin.GetCharaController(__instance);
+            if (controller != null)
+                controller.RequestApplyData();
+        }
 #endif
     }
 }
