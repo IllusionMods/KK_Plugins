@@ -1,4 +1,4 @@
-using HarmonyLib;
+﻿using HarmonyLib;
 #if AI || HS2
 using AIChara;
 #endif
