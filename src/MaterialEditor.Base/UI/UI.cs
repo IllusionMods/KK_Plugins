@@ -828,6 +828,7 @@ namespace MaterialEditorAPI
                                 resetValue: () => RemoveMaterialFloatProperty(data, mat, propertyName, go),
                                 valueFloatOriginal: valueFloatOriginal,
                                 enumValues: shaderKey == "default" ? null : property.EnumValues,
+                                isBoolean: shaderKey != "default" && property.IsBoolean,
                                 minValue: property.MinValue,
                                 maxValue: property.MaxValue
                             );
@@ -937,12 +938,14 @@ namespace MaterialEditorAPI
                 Action resetValue,
                 float valueFloatOriginal,
                 List<KeyValuePair<string, float>> enumValues = null,
+                bool isBoolean = false,
                 float? minValue = null,
                 float? maxValue = null)
             {
                 var contentItem = new ItemInfo(ItemInfo.RowItemType.FloatProperty, propertyName)
                 {
                     EnumValues = enumValues,
+                    IsBoolean = isBoolean,
                     FloatValue = valueFloat, FloatValueOriginal = valueFloatOriginal, SelectInterpolableButtonFloatOnClick = () => onInteroperableClick()
                 };
                 if (minValue != null)

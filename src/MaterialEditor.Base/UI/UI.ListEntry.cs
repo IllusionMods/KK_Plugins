@@ -108,6 +108,7 @@ namespace MaterialEditorAPI
         public Button KeywordResetButton;
 
         private Dropdown _enumDropdown;
+        private Toggle _floatToggle;
         private ItemInfo _currentItem;
 
         public ItemInfo CurrentItem
@@ -652,11 +653,27 @@ namespace MaterialEditorAPI
                         SelectInterpolableFloatButton.onClick.RemoveAllListeners();
                         SelectInterpolableFloatButton.onClick.AddListener(() => item.SelectInterpolableButtonFloatOnClick());
 
-                        FloatSlider.gameObject.SetActive(item.EnumValues == null);
-                        FloatInputField.gameObject.SetActive(item.EnumValues == null);
+                        bool showSlider = item.EnumValues == null && !item.IsBoolean;
+                        FloatSlider.gameObject.SetActive(showSlider);
+                        FloatInputField.gameObject.SetActive(showSlider);
                         if (item.EnumValues != null)
                         {
                             BindEnum(item);
+                            break;
+                        }
+
+                        FloatResetButton.onClick.AddListener(() => SetFloatValue(item.FloatValueOriginal));
+                        if (item.IsBoolean)
+                        {
+                            if (_floatToggle == null)
+                            {
+                                _floatToggle = Instantiate(KeywordToggle, FloatPanel.transform);
+                                _floatToggle.transform.SetSiblingIndex(FloatResetButton.transform.GetSiblingIndex());
+                            }
+
+                            _floatToggle.gameObject.SetActive(true);
+                            _floatToggle.Set(item.FloatValue == 1f);
+                            _floatToggle.onValueChanged.AddListener(value => SetFloatValue(value ? 1f : 0f));
                             break;
                         }
 
@@ -673,34 +690,31 @@ namespace MaterialEditorAPI
 
                         FloatInputField.onEndEdit.AddListener(value =>
                         {
-                            if (!float.TryParse(value, out float input))
-                            {
-                                FloatInputField.text = item.FloatValue.ToString();
-                                return;
-                            }
-                            item.FloatValue = input;
-                            FloatInputField.text = item.FloatValue.ToString();
-
-                            FloatSlider.Set(item.FloatValue, sendCallback: false);
-
-                            if (item.FloatValue == item.FloatValueOriginal)
-                                item.FloatValueOnReset();
+                            if (float.TryParse(value, out float input))
+                                SetFloatValue(input);
                             else
-                                item.FloatValueOnChange(item.FloatValue);
-
-                            SetLabelText(FloatLabel, item.LabelText, item.FloatValue != item.FloatValueOriginal, FloatResetButton, FloatPanel);
+                                FloatInputField.text = item.FloatValue.ToString();
                         });
 
-                        FloatResetButton.onClick.AddListener(() =>
+                        void SetFloatValue(float value)
                         {
-                            item.FloatValue = item.FloatValueOriginal;
+                            item.FloatValue = value;
+                            if (item.IsBoolean)
+                                _floatToggle.Set(value == 1f);
+                            else
+                            {
+                                FloatInputField.text = value.ToString();
+                                FloatSlider.Set(value);
+                            }
 
-                            FloatSlider.Set(item.FloatValue);
-                            FloatInputField.text = item.FloatValue.ToString();
+                            bool changed = !value.Equals(item.FloatValueOriginal);
+                            if (changed)
+                                item.FloatValueOnChange(value);
+                            else
+                                item.FloatValueOnReset();
 
-                            item.FloatValueOnReset();
-                            SetLabelText(FloatLabel, item.LabelText, item.FloatValue != item.FloatValueOriginal, FloatResetButton, FloatPanel);
-                        });
+                            SetLabelText(FloatLabel, item.LabelText, changed, FloatResetButton, FloatPanel);
+                        }
                         break;
                     case ItemInfo.RowItemType.KeywordProperty:
                         ShowKeyword();
@@ -904,6 +918,11 @@ namespace MaterialEditorAPI
             {
                 _enumDropdown.onValueChanged.RemoveAllListeners();
                 _enumDropdown.gameObject.SetActive(false);
+            }
+            if (!visible && _floatToggle != null)
+            {
+                _floatToggle.onValueChanged.RemoveAllListeners();
+                _floatToggle.gameObject.SetActive(false);
             }
         }
         

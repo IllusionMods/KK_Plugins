@@ -484,6 +484,7 @@ namespace MaterialEditorAPI
             /// Indicates whether the shader property is hidden.
             /// </summary>
             public bool Hidden;
+            internal bool IsBoolean { get; set; }
             /// <summary>
             /// Category of the shader property.
             /// </summary>
