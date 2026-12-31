@@ -25,6 +25,15 @@
       <!-- Float property -->
       <Property Name="{{PropertyName}}" Type="Float"/>
       <!-- -->
+      <!-- Optional `Enums` attribute: comma-separated name and value pairs for a dropdown. -->
+      <Property Name="{{PropertyName}}" Type="Float" Enums="{{name,value,name,value}}"/>
+      <!-- Example: <Property Name="Pattern" Type="Float" Enums="Solid,0,Stripes,3,Checker,1"/> -->
+      <!-- -->
+      <!-- Optional `Boolean` attribute: show a checkbox for off (0) and on (1). -->
+      <Property Name="{{PropertyName}}" Type="Float" Boolean="{{boolean}}"/>
+      <!-- Example: <Property Name="Brightness" Type="Float" Boolean="true"/> -->
+      <!-- -->
+      <!-- `Range` and `DefaultValue` are optional. Older versions can use them for the slider range and initial value. -->
       <!-- Optional `Range` attribute -->
       <Property Name="{{PropertyName}}" Type="Float" Range="{{min_value,max_value}}"/>
       <!-- Example: <Property Name="PropertyName" Type="Float" Range="-1,1"/> -->

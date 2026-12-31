@@ -84,6 +84,7 @@ namespace MaterialEditorAPI
         public List<KeyValuePair<string, float>> EnumValues { get; set; }
         public float FloatValue { get; set; }
         public float FloatValueOriginal { get; set; }
+        public bool IsBoolean { get; set; }
         public float FloatValueSliderMin { get; set; } = 0;
         public float FloatValueSliderMax { get; set; } = 1;
         public Action SelectInterpolableButtonFloatOnClick { get; set; }

@@ -841,6 +841,7 @@ namespace KK_Plugins.MaterialEditor
                                 min, max,
                                 hidden, category
                             );
+                            shaderPropertyData.IsBoolean = propertyType == ShaderPropertyType.Float && bool.TryParse(shaderPropertyElement.GetAttribute("Boolean"), out bool isBoolean) && isBoolean;
 
                             string enums = shaderPropertyElement.GetAttribute("Enums");
                             if (propertyType == ShaderPropertyType.Float && !enums.IsNullOrEmpty())
