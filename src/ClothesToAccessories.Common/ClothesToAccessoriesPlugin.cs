@@ -47,7 +47,17 @@ namespace KK_Plugins
         {
             Logger = base.Logger;
 
-            ApplyHooks();
+            var hi = new Harmony(GUID);
+            try { ApplyHooks(hi); }
+            catch
+            {
+                Logger.LogError("Failed to apply hooks");
+                hi.UnpatchSelf();
+                throw;
+            }
+
+            try { UnbindFeature.Initialize(this, hi); }
+            catch (Exception ex) { Logger.LogWarning("[CTA Unbind] initialization failed (unbind toggle disabled): " + ex.Message); }
 
 #if DEBUG
             if (MakerAPI.InsideAndLoaded) // handle hot reload
@@ -55,38 +65,28 @@ namespace KK_Plugins
 #endif
         }
 
-        private static void ApplyHooks()
+        private static void ApplyHooks(Harmony hi)
         {
-            var hi = new Harmony(GUID);
 #if DEBUG // reload cleanup
             CleanupList.Add(Disposable.Create(() => hi.UnpatchSelf()));
 #endif
-            try
-            {
-                hi.PatchAll(typeof(ClothesToAccessoriesPlugin));
+            hi.PatchAll(typeof(ClothesToAccessoriesPlugin));
 
-                hi.PatchMoveNext(
-                    original: AccessTools.Method(typeof(ChaControl), nameof(ChaControl.ChangeAccessoryAsync),
-                                                 new[] { typeof(int), typeof(int), typeof(int), typeof(string), typeof(bool), typeof(bool) }),
-                    transpiler: new HarmonyMethod(typeof(ClothesToAccessoriesPlugin), nameof(UnlockAccessoryItemTypesTpl)));
+            hi.PatchMoveNext(
+                original: AccessTools.Method(typeof(ChaControl), nameof(ChaControl.ChangeAccessoryAsync),
+                                             new[] { typeof(int), typeof(int), typeof(int), typeof(string), typeof(bool), typeof(bool) }),
+                transpiler: new HarmonyMethod(typeof(ClothesToAccessoriesPlugin), nameof(UnlockAccessoryItemTypesTpl)));
 
-                hi.Patch(
-                    original: typeof(CvsAccessory).GetMethods(AccessTools.allDeclared).Single(mi =>
-                    {
-                        // find the dropdown value changed subscribtion lambda
-                        var p = mi.GetParameters();
-                        return p.Length == 1 &&
-                               p[0].ParameterType == typeof(int) &&
-                               mi.Name.StartsWith("<Start>");
-                    }),
-                    prefix: new HarmonyMethod(typeof(ClothesToAccessoriesPlugin), nameof(ConvertDropdownIndexToRelativeTypeIndex)));
-            }
-            catch
-            {
-                Logger.LogError("Failed to apply hooks");
-                hi.UnpatchSelf();
-                throw;
-            }
+            hi.Patch(
+                original: typeof(CvsAccessory).GetMethods(AccessTools.allDeclared).Single(mi =>
+                {
+                    // find the dropdown value changed subscribtion lambda
+                    var p = mi.GetParameters();
+                    return p.Length == 1 &&
+                           p[0].ParameterType == typeof(int) &&
+                           mi.Name.StartsWith("<Start>");
+                }),
+                prefix: new HarmonyMethod(typeof(ClothesToAccessoriesPlugin), nameof(ConvertDropdownIndexToRelativeTypeIndex)));
         }
 
 #if DEBUG // reload cleanup
@@ -99,6 +99,11 @@ namespace KK_Plugins
             }
         }
 #endif
+
+        private void Update()
+        {
+            UnbindFeature.Tick();
+        }
 
         #region add custom accessory categories
 
@@ -779,6 +784,13 @@ namespace KK_Plugins
                 foreach (var target in targets)
                 {
                     if (target == null) continue;
+                    if (UnbindFeature.IsAdapterUnbound(target))
+                    {
+                        // Unbound accessories follow WTF CASS=-1 semantics: keep card-default
+                        // visibility, never driven by clothes states (idempotent restore).
+                        target.RestoreDefaultStateNodes(ref result);
+                        continue;
+                    }
                     if (key == 0)
                     {
                         foreach (var go in target.AllObjects)

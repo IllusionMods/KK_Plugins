@@ -12,6 +12,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)AssemblyInfo.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)ClothesToAccessoriesAdapter.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)ClothesToAccessoriesPlugin.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)ClothesToAccessoriesUnbind.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)UniversalRefObjKey.cs" />
   </ItemGroup>
 </Project>
