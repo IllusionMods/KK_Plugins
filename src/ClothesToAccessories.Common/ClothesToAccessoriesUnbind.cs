@@ -44,14 +44,6 @@ namespace KK_Plugins
         private static PropertyInfo _cusAcsCmpProp;
         private static FieldInfo _cusAcsCmpField;
 
-        private struct CacheEntry
-        {
-            public HashSet<int> Unbound;
-            public float Time;
-        }
-        // Short TTL so a migration plugin writing PartsInfo extended data takes effect without coupling
-        private static readonly Dictionary<ChaControl, CacheEntry> _cache =
-            new Dictionary<ChaControl, CacheEntry>();
         private static readonly Dictionary<object, int> _adapterSlots = new Dictionary<object, int>();
 
         internal static void Initialize(BaseUnityPlugin plugin, Harmony harmony)
@@ -275,22 +267,11 @@ namespace KK_Plugins
         internal static bool IsSlotUnbound(ChaControl cha, int slot)
         {
             if (cha == null || slot < 0) return false;
-            CacheEntry entry;
-            if (_cache.TryGetValue(cha, out entry) && Time.unscaledTime - entry.Time < 0.5f)
-                return entry.Unbound.Contains(slot);
-
-            HashSet<int> unbound = new HashSet<int>();
+            // Read the current coordinate's persisted decision directly (like WTF reads its
+            // per-slot CASS rule): no TTL cache that could stale across coordinate/outfit reloads.
             ChaFileCoordinate coordinate = GetCoordinate(cha, CurrentCoord(cha));
-            if (coordinate != null && coordinate.accessory != null && coordinate.accessory.parts != null)
-            {
-                for (int i = 0; i < coordinate.accessory.parts.Length; i++)
-                {
-                    bool value;
-                    if (HasUnbindDecision(coordinate, i, out value) && value) unbound.Add(i);
-                }
-            }
-            _cache[cha] = new CacheEntry { Unbound = unbound, Time = Time.unscaledTime };
-            return unbound.Contains(slot);
+            bool value;
+            return HasUnbindDecision(coordinate, slot, out value) && value;
         }
 
         internal static bool IsCtaSlot(ChaControl cha, int slot)
@@ -310,9 +291,8 @@ namespace KK_Plugins
         private static int SlotOfAdapter(ClothesToAccessoriesAdapter adapter)
         {
             if (adapter == null) return -1;
-            int s;
-            if (_adapterSlots.TryGetValue(adapter, out s)) return s;
-            s = -1;
+            // Resolve against the current cusAcsCmp array every time: a cached slot can point
+            // to a different slot during coordinate/outfit reloads and hide unbound accessories.
             try
             {
                 ChaControl cha = adapter.Owner;
@@ -326,17 +306,12 @@ namespace KK_Plugins
                     {
                         // Unity overloads Object.==; ReferenceEquals can fail for distinct managed
                         // wrappers referring to the same native object.
-                        if ((UnityEngine.Object)arr.GetValue(i) == (UnityEngine.Object)acc) { s = i; break; }
+                        if ((UnityEngine.Object)arr.GetValue(i) == (UnityEngine.Object)acc) return i;
                     }
                 }
             }
             catch (Exception) { }
-            if (s >= 0)
-            {
-                if (_adapterSlots.Count > 1024) _adapterSlots.Clear();
-                _adapterSlots[adapter] = s;
-            }
-            return s;
+            return -1;
         }
 
         internal static int CurrentCoord(ChaControl cha)
@@ -346,8 +321,6 @@ namespace KK_Plugins
 
         private static void Invalidate(ChaControl cha)
         {
-            if (cha == null) _cache.Clear();
-            else _cache.Remove(cha);
             _adapterSlots.Clear();
         }
 
@@ -359,6 +332,7 @@ namespace KK_Plugins
                 ChaControl cha = MakerAPI.GetCharacterControl();
                 if (cha == null || !ReferenceEquals(cha, __instance)) return;
                 Invalidate(cha);
+                cha.updateShape = true;
                 SyncToggle("coord changed");
             }
             catch (Exception) { }
