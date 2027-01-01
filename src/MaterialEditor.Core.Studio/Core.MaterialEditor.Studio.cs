@@ -1,4 +1,4 @@
-﻿using BepInEx;
+using BepInEx;
 using BepInEx.Bootstrap;
 using KKAPI;
 using KKAPI.Maker;
@@ -182,7 +182,7 @@ namespace KK_Plugins.MaterialEditor
 
             var accessories = chaControl.GetAccessoryObjects();
             for (var i = 0; i < accessories.Length; i++)
-                if (accessories[i] != null)
+                if (accessories[i] != null && !IsSubAccessory(accessories[i]))
                 {
                     string optionName = $"Accessory {AccessoryIndexToString(i)}";
 #if !PH
@@ -198,6 +198,33 @@ namespace KK_Plugins.MaterialEditor
                 ItemTypeDropDown.Set(newIndex >= 0 ? newIndex : 0);
             }
 
+        }
+
+        /// <summary>
+        /// Detect sub-accessories re-parented under another accessory by AAAPK/A12.
+        /// Ownership check: find the nearest ChaAccessoryComponent on the parent chain.
+        /// </summary>
+        private static bool IsSubAccessory(GameObject go)
+        {
+            if (go == null) return false;
+            Component selfAcc = FindAccessoryComponent(go);
+            if (selfAcc == null) return false;
+            Transform parent = go.transform.parent;
+            if (parent == null) return false;
+            var comps = parent.GetComponentsInParent<Component>(true);
+            for (var i = 0; i < comps.Length; i++)
+                if (comps[i] != null && comps[i].GetType().Name == "ChaAccessoryComponent")
+                    return !ReferenceEquals(comps[i], selfAcc);
+            return false;
+        }
+
+        private static Component FindAccessoryComponent(GameObject go)
+        {
+            var comps = go.GetComponents<Component>();
+            for (var i = 0; i < comps.Length; i++)
+                if (comps[i] != null && comps[i].GetType().Name == "ChaAccessoryComponent")
+                    return comps[i];
+            return null;
         }
 
         private void ChangeItemType(int selectedItem, ChaControl chaControl)
