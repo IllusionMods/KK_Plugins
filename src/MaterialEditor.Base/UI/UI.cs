@@ -1,4 +1,4 @@
-﻿using BepInEx;
+using BepInEx;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -613,7 +613,11 @@ namespace MaterialEditorAPI
                 var materialItem = new ItemInfo(ItemInfo.RowItemType.Material, "Material")
                 {
                     MaterialName = materialName,
-                    MaterialOnCopy = () => MaterialCopyEdits(data, mat, go),
+                    MaterialOnCopy = () =>
+                    {
+                        MaterialCopyEdits(data, mat, go);
+                        PopulateList(go, data, filter);
+                    },
                     MaterialOnPaste = () =>
                     {
                         MaterialPasteEdits(data, mat, go);
