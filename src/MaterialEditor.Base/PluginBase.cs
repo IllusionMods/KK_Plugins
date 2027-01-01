@@ -90,6 +90,11 @@ namespace MaterialEditorAPI
         /// Replaces every loaded shader with the MaterialEditor copy of the shader
         /// </summary>
         public static ConfigEntry<bool> ShaderOptimization { get; set; }
+
+        /// <summary>
+        /// Use original material settings when cloning into a new material (characters only)
+        /// </summary>
+        public static ConfigEntry<bool> SkipCloneSetting { get; set; }
         /// <summary>
         /// Skinned meshes will be exported in their current state with all customization applied as well as in the current pose
         /// </summary>
@@ -206,6 +211,7 @@ namespace MaterialEditorAPI
             SortPropertiesByType.SettingChanged += (object sender, EventArgs e) => PropertyOrganizer.Refresh();
             SortPropertiesByName.SettingChanged += (object sender, EventArgs e) => PropertyOrganizer.Refresh();
             SortPropertiesByCategory.SettingChanged += (object sender, EventArgs e) => PropertyOrganizer.Refresh();
+            SkipCloneSetting = Config.Bind("Debug", "Skip Clone Setting", false, "Use original material settings when cloning into new material (only applied to characters)");
             SetExportPath();
 
             ResourceRedirection.RegisterAssetLoadedHook(HookBehaviour.OneCallbackPerResourceLoaded, AssetLoadedHook);

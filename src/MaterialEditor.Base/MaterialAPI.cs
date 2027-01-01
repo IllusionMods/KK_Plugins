@@ -1,5 +1,7 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using UnityEngine;
 
 namespace MaterialEditorAPI
@@ -25,10 +27,51 @@ namespace MaterialEditorAPI
         /// </summary>
         public static IEnumerable<Renderer> GetRendererList(GameObject gameObject)
         {
-            if (gameObject == null)
-                return new List<Renderer>();
+            return GetOwnedRenderers(gameObject);
+        }
 
-            return gameObject.GetComponentsInChildren<Renderer>(true);
+        /// <summary>
+        /// Same ownership rule as PR #441: when go is an accessory, exclude renderers whose
+        /// nearest ChaAccessoryComponent on the parent chain is a different accessory
+        /// (sub-accessories re-parented by AAAPK/A12). Non-accessory objects and renderers
+        /// with no accessory component on their parent chain are left untouched.
+        /// </summary>
+        private static IEnumerable<Renderer> GetOwnedRenderers(GameObject go)
+        {
+            if (go == null) return new List<Renderer>();
+            Renderer[] all = go.GetComponentsInChildren<Renderer>(true);
+            Component selfAcc = FindAccessoryComponent(go);
+            if (selfAcc == null) return all;
+            var owned = new List<Renderer>(all.Length);
+            for (int i = 0; i < all.Length; i++)
+            {
+                if (all[i] == null) continue;
+                if (BelongsToAccessory(all[i].transform, selfAcc)) owned.Add(all[i]);
+            }
+            return owned;
+        }
+
+        private static bool BelongsToAccessory(Transform tr, Component owner)
+        {
+            int depth = 0;
+            while (tr != null && depth++ < 32)
+            {
+                Component[] comps = tr.GetComponents<Component>();
+                for (int i = 0; i < comps.Length; i++)
+                    if (comps[i] != null && comps[i].GetType().Name == "ChaAccessoryComponent")
+                        return ReferenceEquals(comps[i], owner);
+                tr = tr.parent;
+            }
+            return true;
+        }
+
+        private static Component FindAccessoryComponent(GameObject go)
+        {
+            Component[] comps = go.GetComponents<Component>();
+            for (int i = 0; i < comps.Length; i++)
+                if (comps[i] != null && comps[i].GetType().Name == "ChaAccessoryComponent")
+                    return comps[i];
+            return null;
         }
 
         /// <summary>
@@ -789,6 +832,13 @@ namespace MaterialEditorAPI
 
             if (shaderData?.Shader == null)
             {
+                // Zipmod shaders may be loaded by Unity but absent from LoadedShaders.
+                var found = Shader.Find(shaderName);
+                if (found != null)
+                    shaderData = new MaterialEditorPluginBase.ShaderData(found, shaderName);
+            }
+            if (shaderData?.Shader == null)
+            {
                 MaterialEditorPluginBase.Logger.Log(BepInEx.Logging.LogLevel.Warning | BepInEx.Logging.LogLevel.Message, $"Could not load shader:{shaderName}");
                 return didSet;
             }
@@ -838,7 +888,96 @@ namespace MaterialEditorAPI
                 didSet = true;
             }
 
+            if (didSet) ResetMissingAlphaMask(gameObject, materialName);
             return didSet;
+        }
+
+        private static FieldInfo _loadedManifestsField;
+        private static PropertyInfo _manifestStringProp;
+        private static System.Collections.ICollection _cachedManifests;
+        private static Dictionary<string, bool> _alphaMaskProps;
+        private static int _indexedCount = -1;
+
+        /// <summary>
+        /// Check the shader's zipmod manifest for a declared AlphaMask property.
+        /// Vanilla shaders and shaders absent from all manifests are treated as having AlphaMask.
+        /// The manifest property index is built once and cached for O(1) lookups.
+        /// </summary>
+        private static bool HasAlphaMaskProperty(string shaderName)
+        {
+            if (string.IsNullOrEmpty(shaderName)) return true;
+            try
+            {
+                if (_loadedManifestsField == null || _manifestStringProp == null)
+                {
+                    foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+                    {
+                        if (asm.GetName().Name != "Sideloader") continue;
+                        var st = asm.GetType("Sideloader.Sideloader");
+                        var mt = asm.GetType("Sideloader.Manifest");
+                        if (st != null) _loadedManifestsField = st.GetField("LoadedManifests",
+                            BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+                        if (mt != null) _manifestStringProp = mt.GetProperty("ManifestString",
+                            BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+                        break;
+                    }
+                }
+                if (_loadedManifestsField == null || _manifestStringProp == null) return true;
+                var list = _cachedManifests;
+                if (list == null)
+                {
+                    list = _loadedManifestsField.GetValue(null) as System.Collections.ICollection;
+                    if (list == null || list.Count == 0) return true;
+                    _cachedManifests = list;
+                }
+                if (_alphaMaskProps == null || _indexedCount != list.Count)
+                {
+                    var map = new Dictionary<string, bool>(StringComparer.Ordinal);
+                    foreach (object manifest in list)
+                    {
+                        string xml = _manifestStringProp.GetValue(manifest, null) as string;
+                        if (xml == null) continue;
+                        int p = 0;
+                        while ((p = xml.IndexOf("<Shader Name=\"", p, StringComparison.Ordinal)) >= 0)
+                        {
+                            int ns = p + 14;
+                            int ne = xml.IndexOf('"', ns);
+                            if (ne < 0) break;
+                            int end = xml.IndexOf("</Shader>", ne, StringComparison.Ordinal);
+                            if (end < 0) break;
+                            string name = xml.Substring(ns, ne - ns);
+                            bool has = xml.IndexOf("<Property Name=\"AlphaMask\"", ne, StringComparison.Ordinal) < end;
+                            bool prev;
+                            map[name] = map.TryGetValue(name, out prev) ? (prev || has) : has;
+                            p = end + 9;
+                        }
+                    }
+                    _alphaMaskProps = map;
+                    _indexedCount = list.Count;
+                }
+                bool declared;
+                return _alphaMaskProps.TryGetValue(shaderName, out declared) ? declared : true;
+            }
+            catch (Exception) { }
+            return true;
+        }
+        /// <summary>
+        /// Shaders that do not declare AlphaMask must not inherit the global bra mask written by
+        /// ClothesToAccessories before SetShader runs. Neutral white + identity UV keeps them visible.
+        /// Uses the string SetTexture overload to avoid Overlay Mods' SetTexture(int) BodyMaskHook.
+        /// </summary>
+        private static void ResetMissingAlphaMask(GameObject gameObject, string materialName)
+        {
+            if (gameObject == null) return;
+            var materials = GetObjectMaterials(gameObject, materialName);
+            for (var i = 0; i < materials.Count; i++)
+            {
+                var mat = materials[i];
+                if (mat == null || mat.shader == null || HasAlphaMaskProperty(mat.shader.name)) continue;
+                mat.SetTexture("_AlphaMask", Texture2D.whiteTexture);
+                mat.SetTextureOffset("_AlphaMask", Vector2.zero);
+                mat.SetTextureScale("_AlphaMask", Vector2.one);
+            }
         }
 
         /// <summary>

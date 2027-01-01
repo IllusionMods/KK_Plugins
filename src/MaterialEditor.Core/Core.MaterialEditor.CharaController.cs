@@ -1724,6 +1724,12 @@ namespace KK_Plugins.MaterialEditor
                 string newMatName = CopyMaterial(go, matName);
                 MaterialCopyList.Add(new MaterialCopy(objectType, CurrentCoordinateIndex, slot, matName, newMatName));
 
+                if (MaterialEditorPluginBase.SkipCloneSetting != null && MaterialEditorPluginBase.SkipCloneSetting.Value)
+                {
+                    MaterialEditorPlugin.Logger.LogMessage("Skipping clone settings (Skip Clone Setting enabled). Save and reload character or change outfits to refresh textures.");
+                    return;
+                }
+
                 List<MaterialShader> newAccessoryMaterialShaderList = new List<MaterialShader>();
                 List<MaterialFloatProperty> newAccessoryMaterialFloatPropertyList = new List<MaterialFloatProperty>();
                 List<MaterialKeywordProperty> newAccessoryMaterialKeywordPropertyList = new List<MaterialKeywordProperty>();
