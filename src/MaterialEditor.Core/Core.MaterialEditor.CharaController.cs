@@ -1,4 +1,4 @@
-using ExtensibleSaveFormat;
+﻿using ExtensibleSaveFormat;
 using KKAPI;
 using KKAPI.Chara;
 using KKAPI.Maker;
