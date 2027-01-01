@@ -401,6 +401,68 @@ namespace KK_Plugins
             new Vector2[] { new Vector2(1f, 1f), new Vector2(1f, 2f) };
 #endif
 
+        /// <summary>
+        /// Check the shader's zipmod manifest for a declared "AlphaMask" property. Item-class
+        /// shaders (e.g. xukmi/MainItem*) do not declare it and must not follow the top's mask.
+        /// Vanilla shaders are not in any zipmod manifest and are treated as having AlphaMask.
+        /// The manifest property index is built once and cached for O(1) lookups.
+        /// </summary>
+        private static System.Collections.Generic.Dictionary<string, bool> _alphaMaskProps;
+        private static int _indexedCount = -1;
+
+        private static bool HasAlphaMaskProperty(string shaderName)
+        {
+            if (string.IsNullOrEmpty(shaderName)) return true;
+            var manifests = Sideloader.Sideloader.Manifests;
+            if (manifests == null || manifests.Count == 0) return true;
+            if (_alphaMaskProps == null || _indexedCount != manifests.Count)
+            {
+                var map = new System.Collections.Generic.Dictionary<string, bool>(StringComparer.Ordinal);
+                foreach (var manifest in manifests.Values)
+                {
+                    string xml = manifest.ManifestString;
+                    if (xml == null) continue;
+                    int p = 0;
+                    while ((p = xml.IndexOf("<Shader Name=\"", p, StringComparison.Ordinal)) >= 0)
+                    {
+                        int ns = p + 14;
+                        int ne = xml.IndexOf('"', ns);
+                        if (ne < 0) break;
+                        int end = xml.IndexOf("</Shader>", ne, StringComparison.Ordinal);
+                        if (end < 0) break;
+                        string name = xml.Substring(ns, ne - ns);
+                        bool has = xml.IndexOf("<Property Name=\"AlphaMask\"", ne, StringComparison.Ordinal) < end;
+                        bool prev;
+                        map[name] = map.TryGetValue(name, out prev) ? (prev || has) : has;
+                        p = end + 9;
+                    }
+                }
+                _alphaMaskProps = map;
+                _indexedCount = manifests.Count;
+            }
+            bool declared;
+            return _alphaMaskProps.TryGetValue(shaderName, out declared) ? declared : true;
+        }
+
+        private static void ApplyBraMask(Material mat, Texture mask, Vector2 offset, Vector2 scale)
+        {
+            if (mat == null) return;
+            if (HasAlphaMaskProperty(mat.shader != null ? mat.shader.name : null))
+            {
+                mat.SetTexture(ChaShader._AlphaMask, mask);
+                mat.SetTextureOffset(ChaShader._AlphaMask, offset);
+                mat.SetTextureScale(ChaShader._AlphaMask, scale);
+            }
+            else
+            {
+                // Shader declares no AlphaMask property: keep a neutral white mask + identity UV
+                // so the global bra mask is never forced onto it.
+                mat.SetTexture("_AlphaMask", Texture2D.whiteTexture);
+                mat.SetTextureOffset("_AlphaMask", Vector2.zero);
+                mat.SetTextureScale("_AlphaMask", Vector2.one);
+            }
+        }
+
         private void ApplyChaControlMasksToThis()
         {
             if (_kind != ChaListDefine.CategoryNo.co_bra) throw new Exception("tried running ApplyChaControlMasksToThis on type " + _kind);
@@ -413,11 +475,7 @@ namespace KK_Plugins
             {
                 var rend0 = obj0.GetComponent<Renderer>();
                 if (rend0 != null)
-                {
-                    rend0.material.SetTexture(ChaShader._AlphaMask, Owner.texBraAlphaMask);
-                    rend0.material.SetTextureOffset(ChaShader._AlphaMask, braOffset[offsetKind]);
-                    rend0.material.SetTextureScale(ChaShader._AlphaMask, braTiling[offsetKind]);
-                }
+                    ApplyBraMask(rend0.material, Owner.texBraAlphaMask, braOffset[offsetKind], braTiling[offsetKind]);
             }
 
             var obj1 = Reference.GetReferenceInfo(UniversalRefObjKey.ObjBraNuge);
@@ -425,11 +483,7 @@ namespace KK_Plugins
             {
                 var rend1 = obj1.GetComponent<Renderer>();
                 if (rend1 != null)
-                {
-                    rend1.material.SetTexture(ChaShader._AlphaMask, Owner.texBraAlphaMask);
-                    rend1.material.SetTextureOffset(ChaShader._AlphaMask, braOffset[offsetKind]);
-                    rend1.material.SetTextureScale(ChaShader._AlphaMask, braTiling[offsetKind]);
-                }
+                    ApplyBraMask(rend1.material, Owner.texBraAlphaMask, braOffset[offsetKind], braTiling[offsetKind]);
             }
         }
 
