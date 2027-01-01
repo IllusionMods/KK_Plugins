@@ -27,10 +27,51 @@ namespace MaterialEditorAPI
         /// </summary>
         public static IEnumerable<Renderer> GetRendererList(GameObject gameObject)
         {
-            if (gameObject == null)
-                return new List<Renderer>();
+            return GetOwnedRenderers(gameObject);
+        }
 
-            return gameObject.GetComponentsInChildren<Renderer>(true);
+        /// <summary>
+        /// Same ownership rule as PR #441: when go is an accessory, exclude renderers whose
+        /// nearest ChaAccessoryComponent on the parent chain is a different accessory
+        /// (sub-accessories re-parented by AAAPK/A12). Non-accessory objects and renderers
+        /// with no accessory component on their parent chain are left untouched.
+        /// </summary>
+        private static IEnumerable<Renderer> GetOwnedRenderers(GameObject go)
+        {
+            if (go == null) return new List<Renderer>();
+            Renderer[] all = go.GetComponentsInChildren<Renderer>(true);
+            Component selfAcc = FindAccessoryComponent(go);
+            if (selfAcc == null) return all;
+            var owned = new List<Renderer>(all.Length);
+            for (int i = 0; i < all.Length; i++)
+            {
+                if (all[i] == null) continue;
+                if (BelongsToAccessory(all[i].transform, selfAcc)) owned.Add(all[i]);
+            }
+            return owned;
+        }
+
+        private static bool BelongsToAccessory(Transform tr, Component owner)
+        {
+            int depth = 0;
+            while (tr != null && depth++ < 32)
+            {
+                Component[] comps = tr.GetComponents<Component>();
+                for (int i = 0; i < comps.Length; i++)
+                    if (comps[i] != null && comps[i].GetType().Name == "ChaAccessoryComponent")
+                        return ReferenceEquals(comps[i], owner);
+                tr = tr.parent;
+            }
+            return true;
+        }
+
+        private static Component FindAccessoryComponent(GameObject go)
+        {
+            Component[] comps = go.GetComponents<Component>();
+            for (int i = 0; i < comps.Length; i++)
+                if (comps[i] != null && comps[i].GetType().Name == "ChaAccessoryComponent")
+                    return comps[i];
+            return null;
         }
 
         /// <summary>
