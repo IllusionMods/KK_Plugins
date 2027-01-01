@@ -1,6 +1,8 @@
-﻿using System;
+using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using HarmonyLib;
 using Manager;
 using UnityEngine;
 
@@ -26,6 +28,11 @@ namespace KK_Plugins
         private Renderer _colorRend;
         private Texture _appliedBodyMask;
         private Texture _appliedBraMask;
+
+        private static System.Reflection.FieldInfo _refObjDictField;
+        private static bool _refObjDictResolved;
+        private GameObject[] _defaultStateNodes;
+        private bool[] _defaultStateActive;
 
         public void Initialize(ChaControl owner, ChaClothesComponent clothesComponent, ChaAccessoryComponent accessoryComponent, ListInfoBase listInfoBase, ChaListDefine.CategoryNo kind)
         {
@@ -58,6 +65,7 @@ namespace KK_Plugins
 
             Reference = gameObject.AddComponent<ChaReference>();
             Reference.CreateReferenceInfo((ulong)(_clothingKind + 5), gameObject);
+            CaptureDefaultStateNodes();
 
             if (_kind == ChaListDefine.CategoryNo.co_gloves || _kind == ChaListDefine.CategoryNo.co_shoes || _kind == ChaListDefine.CategoryNo.co_socks)
                 AllObjects = AccessoryComponent.rendNormal.Select(x => x.transform.parent.gameObject).Distinct().ToArray();
@@ -81,6 +89,51 @@ namespace KK_Plugins
             }
 
             // bug: if multipe clothes with skirt dynamic bones are spawned then their dynamic bone components all work at the same time on the same body bones, which can cause some weird physics effects
+        }
+
+        /// <summary>
+        /// Snapshot the accessory's own default state-node visibility right after ChaReference is built,
+        /// before CTA's global clothes-state visibility pass runs. Matches WTF's CASS=-1 behavior:
+        /// an unbound accessory keeps its card-default visibility and is never driven by clothes states.
+        /// </summary>
+        private void CaptureDefaultStateNodes()
+        {
+            if (Reference == null) return;
+            if (!_refObjDictResolved)
+            {
+                _refObjDictField = AccessTools.Field(typeof(ChaReference), "dictRefObj");
+                _refObjDictResolved = true;
+            }
+            var dict = _refObjDictField != null ? _refObjDictField.GetValue(Reference) as IDictionary : null;
+            if (dict == null) return;
+            var nodes = new List<GameObject>();
+            var active = new List<bool>();
+            foreach (DictionaryEntry entry in dict)
+            {
+                var go = entry.Value as GameObject;
+                if (go != null)
+                {
+                    nodes.Add(go);
+                    active.Add(go.activeSelf);
+                }
+            }
+            _defaultStateNodes = nodes.ToArray();
+            _defaultStateActive = active.ToArray();
+        }
+
+        /// <summary>Idempotently restore the card-default visibility for an unbound CTA accessory.</summary>
+        internal void RestoreDefaultStateNodes(ref bool result)
+        {
+            if (_defaultStateNodes == null) return;
+            for (int i = 0; i < _defaultStateNodes.Length; i++)
+            {
+                GameObject go = _defaultStateNodes[i];
+                if (go != null && go.activeSelf != _defaultStateActive[i])
+                {
+                    go.SetActive(_defaultStateActive[i]);
+                    result = true;
+                }
+            }
         }
 
         /// <summary>
