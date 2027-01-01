@@ -1,4 +1,4 @@
-﻿using BepInEx;
+using BepInEx;
 using BepInEx.Logging;
 using ChaCustom;
 using HarmonyLib;
@@ -784,7 +784,13 @@ namespace KK_Plugins
                 foreach (var target in targets)
                 {
                     if (target == null) continue;
-                    if (UnbindFeature.IsAdapterUnbound(target)) continue;
+                    if (UnbindFeature.IsAdapterUnbound(target))
+                    {
+                        // Unbound accessories follow WTF CASS=-1 semantics: keep card-default
+                        // visibility, never driven by clothes states (idempotent restore).
+                        target.RestoreDefaultStateNodes(ref result);
+                        continue;
+                    }
                     if (key == 0)
                     {
                         foreach (var go in target.AllObjects)
