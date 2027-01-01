@@ -1,4 +1,4 @@
-﻿// Per-accessory "Unbind ClothesToAccessories" toggle built into ClothesToAccessories.
+// Per-accessory "Unbind ClothesToAccessories" toggle built into ClothesToAccessories.
 //
 // This plugin only provides the mechanism: the Maker toggle, extended-data I/O on
 // accessory slots, and per-slot filtering in SetActiveControls.
@@ -127,6 +127,9 @@ namespace KK_Plugins
         private static void OnMakerExiting(object sender, EventArgs e)
         {
             _makerLoaded = false;
+            _syncingUi = false;
+            _deferredSync = 0;
+            _lastCheck = 0f;
             Invalidate(null);
             _adapterSlots.Clear();
         }
@@ -154,9 +157,8 @@ namespace KK_Plugins
                 }
                 return;
             }
-            if (Time.unscaledTime - _lastCheck < 0.2f) return;
-            _lastCheck = Time.unscaledTime;
-            SyncValueIfChanged("state corrected");
+            // Periodic forced UI sync races with user toggles and causes the checkbox to
+            // snap back to the stored value; only the deferred reload sync is needed.
         }
 
         /// <summary>Refresh only when the displayed value differs from the slot data to avoid log spam on frequent visibility events.</summary>
@@ -244,14 +246,15 @@ namespace KK_Plugins
         private static void OnToggleChanged(bool value)
         {
             if (_syncingUi || !_makerLoaded) return;
-            GameObject go = _toggle != null ? _toggle.ControlObject : null;
-            if (go == null || !go.activeSelf) return;
             int slot = AccessoriesApi.SelectedMakerAccSlot;
             ChaControl cha = MakerAPI.GetCharacterControl();
-            if (cha == null || !IsCtaSlot(cha, slot)) return;
+            if (cha == null || slot < 0) return;
             int coord = CurrentCoord(cha);
             WriteUnbindDecision(cha, coord, slot, value);
             Invalidate(cha);
+            // Force immediate CTA visibility recomputation on the next frame and drop any
+            // stale adapter->slot mappings so the toggle takes effect right away.
+            cha.updateShape = true;
             _logger.LogInfo("[CTA Unbind] toggle coord=" + coord + " slot=" + slot +
                            ": unbind = " + value + " (saved on accessory)");
         }
@@ -320,12 +323,19 @@ namespace KK_Plugins
                 if (arr != null && acc != null)
                 {
                     for (int i = 0; i < arr.Length; i++)
-                        if (ReferenceEquals(arr.GetValue(i), acc)) { s = i; break; }
+                    {
+                        // Unity overloads Object.==; ReferenceEquals can fail for distinct managed
+                        // wrappers referring to the same native object.
+                        if ((UnityEngine.Object)arr.GetValue(i) == (UnityEngine.Object)acc) { s = i; break; }
+                    }
                 }
             }
             catch (Exception) { }
-            if (_adapterSlots.Count > 1024) _adapterSlots.Clear();
-            _adapterSlots[adapter] = s;
+            if (s >= 0)
+            {
+                if (_adapterSlots.Count > 1024) _adapterSlots.Clear();
+                _adapterSlots[adapter] = s;
+            }
             return s;
         }
 
@@ -338,6 +348,7 @@ namespace KK_Plugins
         {
             if (cha == null) _cache.Clear();
             else _cache.Remove(cha);
+            _adapterSlots.Clear();
         }
 
         private static void ChangeCoordinateType_Postfix(ChaControl __instance)
